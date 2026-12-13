@@ -43,6 +43,7 @@ for these tests; the window does not offer them.
 | `src/Devices.h` | `Camera` and `Stage` interfaces, `DeviceError` |
 | `src/AndorCamera.cpp` | Andor SDK2 (runtime-loaded `atmcd64d.dll` / `libandor.so`) |
 | `src/Mdt693bStage.cpp` | Thorlabs MDT693B over a serial port (ASCII `xvoltage=` …) |
+| `src/KinesisStage.cpp` | closed-loop NanoMax via Thorlabs Kinesis: KPC101 K-Cubes (`KPC_…`) or BPC303 (`PBC_…`), runtime-loaded DLLs |
 | `src/SerialPort.cpp` | serial port for Windows and POSIX, port listing |
 | `src/Sim*.cpp` | simulated devices for tests |
 | `src/Controller.cpp` | owns the devices; runs every hardware call on one worker thread (live, mapping, hardware check, safe disconnect, lost-connection detection) |
@@ -51,7 +52,7 @@ for these tests; the window does not offer them.
 | `src/MainWindow.cpp` | the Qt window; polls `Controller::snapshot()` every 100 ms |
 | `third_party/qcustomplot` | plotting (GPL-3.0) |
 
-**Adding a stage controller** (e.g. the closed-loop NanoMax): implement `Stage`
+**Adding a stage controller**: implement `Stage`
 in a new `src/<Name>Stage.cpp`, add a `make<Name>Stage()` factory to
 `Devices.h`, select it in `Controller::connectMissing()` and add an entry to the
 stage list in `MainWindow::buildTopBar()`.

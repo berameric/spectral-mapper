@@ -74,3 +74,7 @@ std::unique_ptr<Camera> makeSimCamera();
 std::unique_ptr<Camera> makeAndorCamera(const Settings& s);
 std::unique_ptr<Stage> makeSimStage(const Settings& s);
 std::unique_ptr<Stage> makeMdt693bStage(const Settings& s);
+// Closed-loop NanoMax via Thorlabs Kinesis: benchtop = BPC303, otherwise KPC101 K-Cubes.
+std::unique_ptr<Stage> makeKinesisStage(const Settings& s, bool benchtop);
+// Serial numbers of connected Kinesis controllers (empty if Kinesis is missing).
+std::vector<std::string> listKinesisSerials(bool benchtop);

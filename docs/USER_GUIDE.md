@@ -12,8 +12,15 @@ Messages appear in the bar at the bottom of the window. Errors also open a small
 
 ## 1. Connect
 
-Choose the piezo stage **Port** and press **Connect**. The two status labels in
-the top bar turn green when the CCD and the stage are connected.
+Choose the **piezo stage** type and its **Port** (MDT693B) or **Serial**
+numbers (closed-loop KPC101 / BPC303; *auto* finds them), then press
+**Connect**. The two status labels in the top bar turn green when the CCD and
+the stage are connected.
+
+A closed-loop stage is zeroed while it connects (about 5 s, the piezos go to
+0 V), then every move is checked against the strain-gauge reading.
+For three KPC101 K-Cubes the order is X,Y,Z. If the axes come out swapped, type
+the serial numbers in the right order (e.g. `113000001,113000002,113000003`) and connect again.
 
 If only one device connects, fix the other (cable, power, port) and press
 **Connect** again: only the missing device is connected, the other is not touched.

@@ -199,7 +199,10 @@ std::pair<std::string, std::string> Controller::connectMissing(const Settings& s
     }
 
     if (!stage_) try {
-        auto st = s.stageBackend == "mdt693b" ? makeMdt693bStage(s) : makeSimStage(s);
+        auto st = s.stageBackend == "kpc101"   ? makeKinesisStage(s, false)
+                  : s.stageBackend == "bpc303" ? makeKinesisStage(s, true)
+                  : s.stageBackend == "sim"    ? makeSimStage(s)
+                                               : makeMdt693bStage(s);
         StageInfo info = st->open();
         stage_ = std::move(st);
         std::lock_guard<std::mutex> lock(mutex_);

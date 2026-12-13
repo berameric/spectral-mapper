@@ -269,27 +269,23 @@ QWidget* MainWindow::buildTopBar() {
     f->setContentsMargins(12, 8, 12, 8);
     stageCombo_ = new QComboBox;
     stageCombo_->addItem("MDT693B (open loop)", "mdt693b");
+    stageCombo_->addItem("KPC101 x3 (closed loop)", "kpc101");
+    stageCombo_->addItem("BPC303 (closed loop)", "bpc303");
     stageCombo_->setCurrentIndex(std::max(0, stageCombo_->findData(QString::fromStdString(s_.stageBackend))));
-    // Ports found on this PC; still editable for a port that is not listed.
+    // MDT693B: serial port. Kinesis controllers: serial number(s), "auto" finds them.
+    // The list holds what is found on this PC and stays editable.
+    portLabel_ = named("PORT", "axisName");
     portCombo_ = new QComboBox;
     portCombo_->setEditable(true);
-    portCombo_->setMinimumWidth(130);
-    portCombo_->setToolTip("Serial port of the piezo controller. Refresh looks for ports again "
-                           "(e.g. after plugging in the USB cable).");
-    auto refreshPorts = [this] {
-        QString current = portCombo_->currentText().trimmed();
-        if (current.isEmpty()) current = QString::fromStdString(s_.stagePort);
-        portCombo_->clear();
-        for (const auto& p : SerialPort::listPorts()) portCombo_->addItem(QString::fromStdString(p));
-        portCombo_->setCurrentText(current);
-    };
-    refreshPorts();
+    portCombo_->setMinimumWidth(150);
     refreshPortsBtn_ = button("Refresh");
-    refreshPortsBtn_->setToolTip("Look for serial ports again");
-    connect(refreshPortsBtn_, &QPushButton::clicked, this, [this, refreshPorts] {
-        refreshPorts();
-        Log::info("Serial ports found: " + std::to_string(portCombo_->count()));
+    connect(refreshPortsBtn_, &QPushButton::clicked, this, [this] {
+        refreshStageTargets(false);
+        Log::info("Found: " + std::to_string(portCombo_->count() - (isKinesis() ? 1 : 0)) + " " +
+                  (isKinesis() ? "controller(s)" : "serial port(s)"));
     });
+    connect(stageCombo_, &QComboBox::currentIndexChanged, this, [this] { refreshStageTargets(true); });
+    refreshStageTargets(true);
     connectBtn_ = button("Connect", "primary");
     connectBtn_->setFixedWidth(100);
     connectBtn_->setToolTip("Connect the devices that are not connected yet");
@@ -309,7 +305,7 @@ QWidget* MainWindow::buildTopBar() {
     f->addSpacing(14);
     f->addWidget(named("PIEZO STAGE", "axisName"));
     f->addWidget(stageCombo_);
-    f->addWidget(named("PORT", "axisName"));
+    f->addWidget(portLabel_);
     f->addWidget(portCombo_);
     f->addWidget(refreshPortsBtn_);
     f->addSpacing(14);
@@ -325,15 +321,13 @@ QWidget* MainWindow::buildTopBar() {
 
     connect(connectBtn_, &QPushButton::clicked, this, [this] {
         s_.cameraBackend = "andor";
-        s_.stageBackend = stageCombo_->currentData().toString().toStdString();
-        s_.stagePort = portCombo_->currentText().trimmed().toStdString();
+        storeStageTarget();
         saveSettings();
         ctl_.connect(s_);
     });
     connect(checkBtn_, &QPushButton::clicked, this, [this] {
         s_.cameraBackend = "andor";
-        s_.stageBackend = stageCombo_->currentData().toString().toStdString();
-        s_.stagePort = portCombo_->currentText().trimmed().toStdString();
+        storeStageTarget();
         saveSettings();
         checkRequested_ = true;
         ctl_.runHardwareCheck(s_);
@@ -344,6 +338,49 @@ QWidget* MainWindow::buildTopBar() {
         ctl_.disconnect(s_.shutdownWarmTempC);
     });
     return bar;
+}
+
+bool MainWindow::isKinesis() const {
+    QString t = stageCombo_->currentData().toString();
+    return t == "kpc101" || t == "bpc303";
+}
+
+// Fills the PORT / SERIAL list for the chosen stage type. With `typeChanged`
+// the saved value for that type is restored instead of keeping the text.
+void MainWindow::refreshStageTargets(bool typeChanged) {
+    bool kinesis = isKinesis(), bpc = stageCombo_->currentData().toString() == "bpc303";
+    QString current = portCombo_->currentText().trimmed();
+    if (typeChanged || current.isEmpty())
+        current = QString::fromStdString(kinesis ? s_.stageSerials : s_.stagePort);
+    portCombo_->clear();
+    if (kinesis) {
+        portLabel_->setText(bpc ? "SERIAL" : "SERIALS X,Y,Z");
+        portCombo_->setToolTip(bpc ? "Serial number of the BPC303, or auto"
+                                   : "Serial numbers of the three KPC101 K-Cubes in the order X,Y,Z, or auto. "
+                                     "Each serial number is on the K-Cube's label.");
+        portCombo_->addItem("auto");
+        auto sns = listKinesisSerials(bpc);
+        if (!bpc && sns.size() >= 2) {
+            QStringList all;
+            for (const auto& sn : sns) all << QString::fromStdString(sn);
+            portCombo_->addItem(all.join(","));
+        }
+        for (const auto& sn : sns) portCombo_->addItem(QString::fromStdString(sn));
+        if (current.isEmpty()) current = "auto";
+    } else {
+        portLabel_->setText("PORT");
+        portCombo_->setToolTip("Serial port of the piezo controller. Refresh looks for ports again "
+                               "(e.g. after plugging in the USB cable).");
+        for (const auto& p : SerialPort::listPorts()) portCombo_->addItem(QString::fromStdString(p));
+    }
+    refreshPortsBtn_->setToolTip(kinesis ? "Look for Thorlabs controllers again" : "Look for serial ports again");
+    portCombo_->setCurrentText(current);
+}
+
+void MainWindow::storeStageTarget() {
+    s_.stageBackend = stageCombo_->currentData().toString().toStdString();
+    std::string v = portCombo_->currentText().trimmed().toStdString();
+    (isKinesis() ? s_.stageSerials : s_.stagePort) = v.empty() && isKinesis() ? "auto" : v;
 }
 
 QWidget* MainWindow::buildCcd() {
@@ -759,7 +796,7 @@ void MainWindow::updatePanels(const Snapshot& snap) {
     status(stageStatus_, snap.stageOpen,
            snap.stageOpen ? "● " + QString::fromStdString(snap.stage.model) : "○ Stage not connected");
     // A connected device keeps its selection; Connect adds what is missing.
-    bool serialStage = idle && !snap.stageOpen && stageCombo_->currentData().toString() == "mdt693b";
+    bool serialStage = idle && !snap.stageOpen;
     stageCombo_->setEnabled(idle && !snap.stageOpen);
     portCombo_->setEnabled(serialStage);
     refreshPortsBtn_->setEnabled(serialStage);

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(SpectralMapper VERSION 0.1.0 LANGUAGES CXX)
+project(SpectralMapper VERSION 0.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -29,7 +29,8 @@ add_library(mapper_core STATIC
     src/SimCamera.cpp
     src/AndorCamera.cpp
     src/SimStage.cpp
-    src/Mdt693bStage.cpp)
+    src/Mdt693bStage.cpp
+    src/KinesisStage.cpp)
 target_include_directories(mapper_core PUBLIC src)
 target_compile_definitions(mapper_core PUBLIC APP_VERSION="${PROJECT_VERSION}")
 find_package(Threads REQUIRED)

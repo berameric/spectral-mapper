@@ -58,6 +58,7 @@ const std::map<std::string, Field>& fields() {
         {"stage.backend", field(&Settings::stageBackend)},
         {"stage.port", field(&Settings::stagePort)},
         {"stage.baud", field(&Settings::stageBaud)},
+        {"stage.serials", field(&Settings::stageSerials)},
         {"stage.travel_um", field(&Settings::travelUm)},
         {"stage.volts_at_full_travel", field(&Settings::voltsAtFullTravel)},
         {"stage.settle_ms", field(&Settings::settleMs)},
@@ -92,6 +93,7 @@ bool Settings::load(const std::string& path) {
         auto it = fields().find(trim(line.substr(0, eq)));
         if (it != fields().end()) it->second.set(*this, trim(line.substr(eq + 1)));
     }
+    if (supportContact.empty()) supportContact = kDefaultSupportContact;
     return true;
 }
 

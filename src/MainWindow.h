@@ -48,6 +48,9 @@ private:
     void saveSupportReport();
     QString buildReport(const Snapshot& snap);
     void saveSettings();
+    bool isKinesis() const;
+    void refreshStageTargets(bool typeChanged);
+    void storeStageTarget();
 
     Controller& ctl_;
     Settings& s_;
@@ -56,6 +59,7 @@ private:
     // Top bar
     QComboBox *stageCombo_, *portCombo_;
     QPushButton *connectBtn_, *disconnectBtn_, *refreshPortsBtn_, *checkBtn_, *reportBtn_;
+    QLabel* portLabel_;
     QLabel *ccdStatus_, *stageStatus_;
     // CCD
     QFrame* ccdCard_;

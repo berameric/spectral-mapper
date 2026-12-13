@@ -24,6 +24,12 @@ Each line shows **OK**, **WARN** or **FAIL** with the reason.
 | `Initialize failed …` | Switch the CCD on, close Andor SOLIS, check the USB cable, press Connect. |
 | `No answer from an MDT693B on COMx` | Switch the controller on; choose the right port (press *Refresh*); check the USB cable. |
 | `Cannot open COMx` | The port does not exist or another program uses it. Check Device Manager; close other programs. |
+| `Thorlabs.MotionControl…dll not found` | Install Thorlabs Kinesis (64-bit) ([Installation](INSTALL.md)). |
+| `Kinesis could not list devices` / `Cannot open KPC101 / BPC303 …` | Close the Kinesis program, check USB cables and power, press Connect. |
+| `Found 1 KPC101 K-Cube(s); need one per axis` | A K-Cube is not connected or not powered. |
+| `No strain gauge reading on …` | The stage's feedback cable is not connected to that controller channel. |
+| `… did not reach … um` | Closed-loop move failed: check the feedback cable; run Hardware check. |
+| X and Y (or Z) swapped | KPC101: type the serial numbers in the order X,Y,Z in the *Serials* field. |
 | `Lost connection to the CCD / piezo controller` | A cable came out or a device was switched off. Fix it and press Connect. |
 | `Map stopped at point k of N …` | The map was interrupted. The k measured points are already saved in the folder shown. |
 | `Cannot write …` | The data folder is full or read-only. Choose another folder with *Browse…*. |
@@ -37,7 +43,8 @@ If the problem cannot be fixed on site:
 1. Press **Hardware check** (so the report contains the device details).
 2. Press **Save support report…** in the result window, or **Save report** in
    the top bar. The file `SpectralMapper-report-<date>.txt` is saved on the Desktop.
-3. E-mail this file to the person who maintains the program.
+3. E-mail this file to **b.berameric@gmail.com** (the program shows this
+   address too) with a short description of what happened.
 
 The report is a plain text file. It contains the program and Windows version,
 the hardware check results, CCD details (model, serial number, SDK version,

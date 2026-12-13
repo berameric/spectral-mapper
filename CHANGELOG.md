@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0
+
+- Closed-loop NanoMax 300 (strain gauges, e.g. MAX311D) through Thorlabs Kinesis:
+  three KPC101 K-Cubes (X,Y,Z) or one BPC303. Serial numbers found
+  automatically or entered in the top bar; strain gauges zeroed on connect;
+  every move checked against the measured position.
+- Support reports name b.berameric@gmail.com as the contact.
+
 ## 0.1.0
 
 First version, replacing the LabVIEW program `Piezo_ccd_wavelength_yeni stage.vi`.

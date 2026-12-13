@@ -20,6 +20,17 @@ Ports (COM & LPT)**. If a new COM port appears, nothing else is needed.
 If not, install the driver from the Thorlabs MDT693B software package
 (thorlabs.com → MDT693B → Software).
 
+### Closed-loop stage (KPC101 or BPC303)
+
+Install **Thorlabs Kinesis (64-bit)** from thorlabs.com → Software → Kinesis.
+It installs the controller drivers and the files Spectral Mapper uses.
+
+- Connect the strain-gauge (feedback) cables between the stage and the controller(s).
+- **Close the Kinesis program** before starting Spectral Mapper: only one
+  program can use the controllers.
+- KPC101: note which K-Cube drives which axis (X, Y, Z). The serial number is
+  on each K-Cube's label.
+
 ## 3. Spectral Mapper
 
 1. Download `SpectralMapper-…-windows-x64.zip` from the
@@ -33,18 +44,22 @@ If not, install the driver from the Thorlabs MDT693B software package
 ## 4. First start
 
 1. **Close Andor SOLIS** if it is open (only one program can use the CCD).
-2. In the top bar choose the piezo stage **Port** (the COM port from step 2;
-   press *Refresh* if the list is empty) and press **Connect**.
+2. In the top bar choose the **piezo stage** type:
+   - *MDT693B (open loop)*: choose the **Port** (the COM port from step 2;
+     press *Refresh* if the list is empty).
+   - *KPC101 x3 (closed loop)*: leave **Serials X,Y,Z** on *auto*, or choose /
+     type the three serial numbers in the order X,Y,Z.
+   - *BPC303 (closed loop)*: leave **Serial** on *auto* or choose it.
+
+   Press **Connect**. A closed-loop stage is zeroed when it connects (about
+   5 s; the piezos briefly go to 0 V).
 3. Press **Hardware check**. Every line should show **OK**.
    If not, see [Troubleshooting](TROUBLESHOOTING.md).
 
-## 5. Optional: who receives support reports
+## 5. Support
 
-Close the program, open `mapping.ini` in the program folder with Notepad and
-fill in the line
+Problems that cannot be solved with the [Troubleshooting](TROUBLESHOOTING.md)
+guide: press **Hardware check**, then **Save support report…**, and e-mail the
+file to **b.berameric@gmail.com**.
 
-```
-support.contact = name@university.edu
-```
-
-The program then shows this address when it asks the user to send a support report.
+(The address shown by the program is the `support.contact` line in `mapping.ini`.)

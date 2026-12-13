@@ -59,6 +59,15 @@ int main() {
     CHECK(b.cameraBackend == "andor" && b.laserNm == 785.0 && b.outputDir == "C:\\Data\\maps");
     std::remove("core_tests.ini");
 
+    // An empty support.contact in an old mapping.ini falls back to the maintainer.
+    {
+        std::ofstream("core_tests_empty.ini") << "support.contact = \n";
+        Settings c;
+        c.load("core_tests_empty.ini");
+        CHECK(c.supportContact == Settings::kDefaultSupportContact);
+        std::remove("core_tests_empty.ini");
+    }
+
     std::printf(failures ? "%d test(s) failed\n" : "all tests passed\n", failures);
     return failures ? 1 : 0;
 }

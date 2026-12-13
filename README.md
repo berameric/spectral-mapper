@@ -27,8 +27,8 @@ Get the latest Windows version from **[Releases](../../releases/latest)**
 | Device | Status |
 |---|---|
 | Andor Newton CCD, conventional or EMCCD (Andor SDK2) | supported; EM gain appears automatically on EMCCDs |
-| Thorlabs MDT693B 3-axis piezo controller (open loop) with NanoMax 300 | supported |
-| Closed-loop NanoMax controller | planned |
+| NanoMax 300, open loop, with Thorlabs MDT693B | supported |
+| NanoMax 300, closed loop (strain gauges, e.g. MAX311D), with three Thorlabs KPC101 K-Cubes or one BPC303 | supported (Thorlabs Kinesis) |
 
 Windows 10/11, 64-bit.
 
@@ -40,6 +40,11 @@ Windows 10/11, 64-bit.
 - The piezo is never driven outside its travel or above the controller's
   front-panel voltage limit.
 - A lost cable or a switched-off device is detected and reported once, clearly.
+
+## Support
+
+Press **Hardware check**, then **Save support report…**, and e-mail the file to
+b.berameric@gmail.com. See [Troubleshooting](docs/TROUBLESHOOTING.md).
 
 ## License
 

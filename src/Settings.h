@@ -7,7 +7,7 @@ struct Settings {
     // Hardware. "sim" (simulated devices) exists only for the automated tests
     // and is not offered in the window.
     std::string cameraBackend = "andor";  // andor | sim
-    std::string stageBackend = "mdt693b"; // mdt693b | sim
+    std::string stageBackend = "mdt693b"; // mdt693b | kpc101 | bpc303 | sim
     std::string andorSdkDir;            // folder passed to Initialize(); empty is fine for USB cameras
 
     // Camera
@@ -31,6 +31,7 @@ struct Settings {
     std::string stagePort = "/dev/ttyUSB0";
 #endif
     int stageBaud = 115200;
+    std::string stageSerials = "auto";  // Kinesis: KPC101 "X,Y,Z" serials or BPC303 serial; "auto" = find
     double travelUm = 20.0;          // NanoMax 300 piezo travel
     double voltsAtFullTravel = 75.0; // open-loop only: drive voltage for travelUm
     int settleMs = 200;
@@ -40,8 +41,10 @@ struct Settings {
     double y0 = 0, y1 = 10, dy = 1;
     std::string outputDir = "data";
 
-    // Shown with the support report: who to send it to (e-mail or name).
-    std::string supportContact;
+    // Shown with the support report: who to send it to. An empty value in
+    // mapping.ini falls back to the maintainer.
+    static constexpr const char* kDefaultSupportContact = "b.berameric@gmail.com";
+    std::string supportContact = kDefaultSupportContact;
 
     bool load(const std::string& path);
     bool save(const std::string& path) const;
