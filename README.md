@@ -1,0 +1,46 @@
+# Spectral Mapper
+
+Raman / photoluminescence **spectral mapping** for an Andor Newton CCD and a
+Thorlabs NanoMax piezo stage. The program moves the stage over an X/Y grid,
+records one spectrum per point and saves every spectrum as a text file.
+The laser is controlled separately.
+
+It replaces the LabVIEW program `Piezo_ccd_wavelength_yeni stage.vi` and writes
+the same file format, so existing analysis tools keep working.
+
+## Download
+
+Get the latest Windows version from **[Releases](../../releases/latest)**
+(`SpectralMapper-…-windows-x64.zip`), unzip it and follow the installation guide.
+
+## Guides
+
+| | |
+|---|---|
+| [Installation](docs/INSTALL.md) | What the PC needs, first start |
+| [User guide](docs/USER_GUIDE.md) | Cooling, background, live view, stage, mapping, data files |
+| [Troubleshooting](docs/TROUBLESHOOTING.md) | Error messages, Hardware check, sending a support report |
+| [Developer guide](docs/DEVELOPER.md) | Building, tests, code layout, making a release |
+
+## Supported hardware
+
+| Device | Status |
+|---|---|
+| Andor Newton CCD, conventional or EMCCD (Andor SDK2) | supported; EM gain appears automatically on EMCCDs |
+| Thorlabs MDT693B 3-axis piezo controller (open loop) with NanoMax 300 | supported |
+| Closed-loop NanoMax controller | planned |
+
+Windows 10/11, 64-bit.
+
+## Safety built in
+
+- The CCD is never switched off while cold: *Disconnect* and closing the window
+  first warm it above −20 °C.
+- EM gain is capped (`camera.em_gain_limit`, default 300).
+- The piezo is never driven outside its travel or above the controller's
+  front-panel voltage limit.
+- A lost cable or a switched-off device is detected and reported once, clearly.
+
+## License
+
+GPL-3.0 (see [LICENSE](LICENSE)). Includes [QCustomPlot](https://www.qcustomplot.com/) (GPL-3.0).
