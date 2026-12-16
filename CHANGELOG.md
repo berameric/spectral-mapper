@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1
+
+- Automatically search standard Andor install folders (`Andor SDK`, `Andor SOLIS`,
+  `Andor Driver Pack 2`) and `camera.andor_sdk_dir` when loading `atmcd64d.dll`
+  on Windows.
+- Detect 32-bit Thorlabs Kinesis (`Program Files (x86)`) and report a clear
+  error asking for the 64-bit Kinesis installation.
+- Add official driver download links to `README.md` and `docs/INSTALL.md`.
+
 ## 0.2.0
 
 - Closed-loop NanoMax 300 (strain gauges, e.g. MAX311D) through Thorlabs Kinesis:

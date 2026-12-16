@@ -27,6 +27,7 @@ constexpr int kKpcTypeId = 113;  // Kinesis device type of the KPC101
 constexpr short kClosedLoop = 2;  // PZ_ControlModeTypes::PZ_CloseLoop
 constexpr double kFullScale = 32767.0;
 const char* kKinesisDir = "C:\\Program Files\\Thorlabs\\Kinesis\\";
+const char* kKinesisDir32 = "C:\\Program Files (x86)\\Thorlabs\\Kinesis\\";
 
 // Loads a Kinesis DLL from the program folder or the Kinesis install folder.
 // Its dependency Thorlabs.MotionControl.DeviceManager.dll sits next to it.
@@ -34,6 +35,11 @@ HMODULE loadKinesis(const char* dll) {
     if (HMODULE h = LoadLibraryA(dll)) return h;
     std::string path = std::string(kKinesisDir) + dll;
     if (HMODULE h = LoadLibraryExA(path.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH)) return h;
+    std::string path32 = std::string(kKinesisDir32) + dll;
+    if (GetFileAttributesA(path32.c_str()) != INVALID_FILE_ATTRIBUTES)
+        throw DeviceError(std::string(dll) +
+                          " was found only in Program Files (x86) (32-bit Kinesis). "
+                          "Install Thorlabs Kinesis (64-bit) from thorlabs.com.");
     throw DeviceError(std::string(dll) + " not found. Install Thorlabs Kinesis (64-bit) from thorlabs.com.");
 }
 

@@ -25,6 +25,7 @@ Each line shows **OK**, **WARN** or **FAIL** with the reason.
 | `No answer from an MDT693B on COMx` | Switch the controller on; choose the right port (press *Refresh*); check the USB cable. |
 | `Cannot open COMx` | The port does not exist or another program uses it. Check Device Manager; close other programs. |
 | `Thorlabs.MotionControl…dll not found` | Install Thorlabs Kinesis (64-bit) ([Installation](INSTALL.md)). |
+| `… found only in Program Files (x86) (32-bit Kinesis)` | Uninstall or replace with the **64-bit** version of Thorlabs Kinesis ([Installation](INSTALL.md)). |
 | `Kinesis could not list devices` / `Cannot open KPC101 / BPC303 …` | Close the Kinesis program, check USB cables and power, press Connect. |
 | `Found 1 KPC101 K-Cube(s); need one per axis` | A K-Cube is not connected or not powered. |
 | `No strain gauge reading on …` | The stage's feedback cable is not connected to that controller channel. |

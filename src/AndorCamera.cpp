@@ -15,17 +15,34 @@
 #ifdef _WIN32
 #include <windows.h>
 using LibHandle = HMODULE;
-static LibHandle openLib() { return LoadLibraryA("atmcd64d.dll"); }
+static LibHandle openLib(const std::string& sdkDir) {
+    if (HMODULE h = LoadLibraryA("atmcd64d.dll")) return h;
+    std::vector<std::string> dirs;
+    if (!sdkDir.empty()) dirs.push_back(sdkDir);
+    dirs.push_back("C:\\Program Files\\Andor SDK");
+    dirs.push_back("C:\\Program Files\\Andor SOLIS");
+    dirs.push_back("C:\\Program Files\\Andor Driver Pack 2");
+    dirs.push_back("C:\\Program Files\\Andor Driver Pack 2\\USB");
+    for (std::string dir : dirs) {
+        if (!dir.empty() && dir.back() != '\\' && dir.back() != '/') dir += '\\';
+        std::string path = dir + "atmcd64d.dll";
+        if (HMODULE h = LoadLibraryExA(path.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH)) {
+            Log::info("Loaded Andor library from " + path);
+            return h;
+        }
+    }
+    return nullptr;
+}
 static void* symbol(LibHandle h, const char* name) { return reinterpret_cast<void*>(GetProcAddress(h, name)); }
 static void closeLib(LibHandle h) { FreeLibrary(h); }
 static const char* kLibMissing =
-    "atmcd64d.dll not found. Install the Andor SDK/driver, or copy atmcd64d.dll next to SpectralMapper.exe.";
+    "atmcd64d.dll not found. Install the Andor SDK/SOLIS (64-bit), or copy atmcd64d.dll next to SpectralMapper.exe.";
 static const char* kDefaultSdkDir = "";
 #else
 #include <dlfcn.h>
 #define WINAPI
 using LibHandle = void*;
-static LibHandle openLib() {
+static LibHandle openLib(const std::string&) {
     for (const char* name : {"libandor.so", "/usr/local/lib/libandor.so"})
         if (void* h = dlopen(name, RTLD_NOW)) return h;
     return nullptr;
@@ -84,7 +101,7 @@ public:
     ~AndorCamera() override { close(); }
 
     CameraInfo open() override {
-        dll_ = openLib();
+        dll_ = openLib(sdkDir_);
         if (!dll_) throw DeviceError(kLibMissing);
         loadFunctions();
 
