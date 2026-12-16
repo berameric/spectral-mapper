@@ -103,8 +103,14 @@ void Controller::run() {
         }
     }
     // Program exit without a proper shutdown: still release the hardware.
-    if (camera_) camera_->close();
-    if (stage_) stage_->close();
+    try {
+        if (camera_) camera_->close();
+    } catch (...) {
+    }
+    try {
+        if (stage_) stage_->close();
+    } catch (...) {
+    }
 }
 
 // Background polls. One failed read can be a glitch; several in a row mean
@@ -534,30 +540,30 @@ void Controller::scanJob(Settings s, ScanGrid grid, std::string folder) {
     Log::info("Scan finished: " + folder);
 }
 
-// Safe release: cooler off, wait until the CCD is warmer than warmC (unless
-// the operator forces it), then close the CCD and the stage.
-void Controller::releaseAll(float warmC) {
+// Release both devices immediately without blocking on CCD warmup.
+void Controller::releaseAll(float) {
     if (camera_) {
-        setActivity(Activity::WarmingUp);
         try {
             camera_->setCooler(false);
-            Log::info("Cooler off. Waiting for the CCD to warm above " + std::to_string(int(warmC)) + " C...");
-            for (;;) {
-                if (stop_) break;  // "now" pressed
-                pollTemperature();
-                if (!camera_ || snapshot().tempC > warmC) break;
-                std::this_thread::sleep_for(1s);
-            }
         } catch (const std::exception& e) {
             Log::warn(std::string("CCD: ") + e.what());
+        } catch (...) {
         }
-        if (camera_) {
+        try {
             camera_->close();
-            camera_.reset();
+        } catch (const std::exception& e) {
+            Log::warn(std::string("CCD: ") + e.what());
+        } catch (...) {
         }
+        camera_.reset();
     }
     if (stage_) {
-        stage_->close();
+        try {
+            stage_->close();
+        } catch (const std::exception& e) {
+            Log::warn(std::string("Piezo stage: ") + e.what());
+        } catch (...) {
+        }
         stage_.reset();
     }
     cameraFailures_ = stageFailures_ = 0;

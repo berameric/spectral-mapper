@@ -255,9 +255,9 @@ MainWindow::MainWindow(Controller& c, Settings& s, QString settingsPath)
     statusBar()->addWidget(activityLabel_);
     statusBar()->addWidget(messageLabel_, 1);
 
-    auto* timer = new QTimer(this);
-    connect(timer, &QTimer::timeout, this, &MainWindow::refresh);
-    timer->start(100);
+    refreshTimer_ = new QTimer(this);
+    connect(refreshTimer_, &QTimer::timeout, this, &MainWindow::refresh);
+    refreshTimer_->start(100);
     resize(1400, 900);
 }
 
@@ -291,7 +291,7 @@ QWidget* MainWindow::buildTopBar() {
     connectBtn_->setToolTip("Connect the devices that are not connected yet");
     disconnectBtn_ = button("Disconnect");
     disconnectBtn_->setFixedWidth(100);
-    disconnectBtn_->setToolTip("Warm up the CCD, then release the CCD and the piezo stage");
+    disconnectBtn_->setToolTip("Release the CCD and the piezo stage");
     checkBtn_ = button("Hardware check");
     checkBtn_->setToolTip("Tests the CCD and the piezo stage step by step (takes a 0.1 s frame and "
                           "moves the stage 0.5 µm in X and back)");
@@ -768,6 +768,7 @@ void MainWindow::updateGridInfo() {
 void MainWindow::refresh() {
     Snapshot snap = ctl_.snapshot();
     if (closing_ && snap.activity == Activity::Closed) {
+        if (refreshTimer_) refreshTimer_->stop();
         close();
         return;
     }
@@ -805,25 +806,7 @@ void MainWindow::updatePanels(const Snapshot& snap) {
                                (snap.activity == Activity::Idle || live));
     checkBtn_->setEnabled(idle);
     disconnectBtn_->setToolTip(scanning ? "Stop the map first"
-                                        : "Warm up the CCD, then release the CCD and the piezo stage");
-
-    // While the CCD warms up before a disconnect: say so, and offer to skip it.
-    bool warming = snap.activity == Activity::WarmingUp && !closing_;
-    if (warming && !warmBox_) {
-        warmBox_ = new QMessageBox(QMessageBox::Information, "Disconnecting",
-                                   QString("Warming up the CCD before releasing it (cooler is off).\n"
-                                           "It disconnects by itself above %1 °C.\n\n"
-                                           "Releasing a cold CCD can damage the sensor.")
-                                       .arg(s_.shutdownWarmTempC, 0, 'f', 0),
-                                   QMessageBox::NoButton, this);
-        auto* now = warmBox_->addButton("Disconnect now", QMessageBox::DestructiveRole);
-        connect(now, &QPushButton::clicked, this, [this] { ctl_.forceClose(); });
-        warmBox_->setModal(false);
-        warmBox_->show();
-    } else if (!warming && warmBox_) {
-        warmBox_->deleteLater();
-        warmBox_ = nullptr;
-    }
+                                        : "Release the CCD and the piezo stage");
 
     // CCD
     for (QWidget* w : ccdCard_->findChildren<QWidget*>())
@@ -912,16 +895,31 @@ void MainWindow::showMessages() {
         messageLabel_->setStyleSheet(l.level == Log::Level::Error  ? "color:#ff6b6b;"
                                      : l.level == Log::Level::Warn ? "color:#f5c451;"
                                                                    : "color:#9aa4b2;");
-        if (l.level == Log::Level::Error) {
+        if (l.level == Log::Level::Error && !closing_) {
             if (!errorBox_) {
-                errorBox_ = new QMessageBox(QMessageBox::Warning, "Spectral Mapper", {}, QMessageBox::Ok, this);
+                errorBox_ = new QDialog(this);
+                errorBox_->setWindowTitle("Spectral Mapper");
                 errorBox_->setModal(false);
-                auto* rep = errorBox_->addButton("Save support report…", QMessageBox::ActionRole);
-                rep->disconnect();  // keep the box open while the file dialog is shown
+                errorBox_->setMinimumWidth(420);
+                auto* v = new QVBoxLayout(errorBox_);
+                errorLabel_ = new QLabel;
+                errorLabel_->setWordWrap(true);
+                errorLabel_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+                v->addWidget(errorLabel_);
+                v->addSpacing(8);
+                auto* buttons = new QHBoxLayout;
+                auto* rep = button("Save support report…");
+                auto* ok = button("OK", "primary");
+                buttons->addStretch();
+                buttons->addWidget(rep);
+                buttons->addWidget(ok);
+                v->addLayout(buttons);
                 connect(rep, &QPushButton::clicked, this, &MainWindow::saveSupportReport);
+                connect(ok, &QPushButton::clicked, errorBox_, &QDialog::hide);
             }
-            errorBox_->setText(text);
+            errorLabel_->setText(text);
             errorBox_->show();
+            errorBox_->raise();
         }
     }
 }
@@ -1061,24 +1059,14 @@ void MainWindow::saveSettings() {
 
 void MainWindow::closeEvent(QCloseEvent* e) {
     if (ctl_.snapshot().activity == Activity::Closed) {
+        if (refreshTimer_) refreshTimer_->stop();
         e->accept();
         return;
     }
     e->ignore();
     if (closing_) return;
     closing_ = true;
+    if (errorBox_) errorBox_->hide();
     saveSettings();
     ctl_.shutdown(s_.shutdownWarmTempC);
-
-    // Modeless notice; refresh() closes the window once the CCD is warm.
-    auto* box = new QMessageBox(QMessageBox::Information, "Closing",
-                                QString("Warming up the CCD before switching it off.\n"
-                                        "The program closes by itself above %1 °C.\n\n"
-                                        "Switching off a cold CCD can damage the sensor.")
-                                    .arg(s_.shutdownWarmTempC, 0, 'f', 0),
-                                QMessageBox::NoButton, this);
-    auto* force = box->addButton("Force quit now", QMessageBox::DestructiveRole);
-    connect(force, &QPushButton::clicked, this, [this] { ctl_.forceClose(); });
-    box->setModal(false);
-    box->show();
 }

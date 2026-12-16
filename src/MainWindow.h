@@ -6,15 +6,16 @@
 
 class QCheckBox;
 class QComboBox;
+class QDialog;
 class QDoubleSpinBox;
 class QFrame;
 class QLabel;
 class QLineEdit;
-class QMessageBox;
 class QProgressBar;
 class QPushButton;
 class QRadioButton;
 class QSpinBox;
+class QTimer;
 class QCustomPlot;
 class QCPGraph;
 class QCPTextElement;
@@ -90,8 +91,9 @@ private:
     QCPTextElement* specTitle_;
     // Status bar
     QLabel *activityLabel_, *messageLabel_;
-    QMessageBox* errorBox_ = nullptr;
-    QMessageBox* warmBox_ = nullptr;  // shown while the CCD warms up before a disconnect
+    QDialog* errorBox_ = nullptr;
+    QLabel* errorLabel_ = nullptr;
+    QTimer* refreshTimer_ = nullptr;
 
     unsigned lastSpectrumGen_ = ~0u, lastBackgroundGen_ = ~0u, lastCheckGen_ = 0;
     bool checkRequested_ = false;  // show the results window when the check finishes

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.4
+
+- Disconnect and close immediately without showing a CCD warmup dialog or
+  waiting for warmup.
+- Fix crash when closing the error dialog or closing the application; catch
+  driver exceptions during device release and shutdown.
+
 ## 0.2.3
 
 - Fix manual stage moves (Go to, Jog, Z focus) failing with `Stopped by user`
