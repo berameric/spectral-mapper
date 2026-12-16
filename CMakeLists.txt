@@ -4,6 +4,7 @@ project(SpectralMapper VERSION 0.2.1 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
 if(MSVC)
     add_compile_options(/utf-8)  # sources contain µ, °, ⁻¹
 endif()
@@ -44,10 +45,16 @@ add_library(qcustomplot STATIC third_party/qcustomplot/qcustomplot.cpp third_par
 target_include_directories(qcustomplot PUBLIC third_party/qcustomplot)
 target_link_libraries(qcustomplot PUBLIC Qt6::Widgets Qt6::PrintSupport)
 
+set(APP_RESOURCES resources/resources.qrc)
+if(WIN32)
+    list(APPEND APP_RESOURCES resources/app_icon.rc)
+endif()
+
 qt_add_executable(SpectralMapper WIN32 MACOSX_BUNDLE
     src/main.cpp
     src/MainWindow.cpp
-    src/MainWindow.h)
+    src/MainWindow.h
+    ${APP_RESOURCES})
 target_link_libraries(SpectralMapper PRIVATE mapper_core qcustomplot Qt6::Widgets)
 
 enable_testing()

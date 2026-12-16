@@ -1,5 +1,6 @@
 #include <QApplication>
 #include <QDir>
+#include <QIcon>
 #include <QLocale>
 #include <QStyleFactory>
 
@@ -11,6 +12,7 @@
 int main(int argc, char** argv) {
     QApplication app(argc, argv);
     app.setStyle(QStyleFactory::create("Fusion"));
+    app.setWindowIcon(QIcon(":/app_icon.png"));
     // Decimal point everywhere, whatever the PC's language: matches the data files.
     QLocale::setDefault(QLocale::c());
 
