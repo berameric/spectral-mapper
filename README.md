@@ -41,6 +41,12 @@ Windows 10/11, 64-bit. See [Installation](docs/INSTALL.md) for driver setup note
   front-panel voltage limit.
 - A lost cable or a switched-off device is detected and reported once, clearly.
 
+## Developed at
+
+Developed by the [LAMDA Research Group](https://nano-optoelectronics.istanbul.edu.tr/en/content/subgroups/lamda)
+within the [Nano & Optoelectronics Research Laboratories](https://nano-optoelectronics.istanbul.edu.tr/en/),
+Department of Physics, Faculty of Science, Istanbul University.
+
 ## Support
 
 Press **Hardware check**, then **Save support report…**, and e-mail the file to
