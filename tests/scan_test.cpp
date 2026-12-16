@@ -105,6 +105,15 @@ int main() {
         check(waitIdle(c, 5s), "stop interrupts a scan");
         check(c.snapshot().scanDone < c.snapshot().grid.points(), "scan was cut short");
 
+        // Manual moves after Stop (while idle) must not fail with "Stopped by user".
+        c.moveStage(7.5, 8.5);
+        c.moveFocus(4.2);
+        std::this_thread::sleep_for(250ms);
+        snap = c.snapshot();
+        check(std::abs(snap.stageX - 7.5) < 0.01 && std::abs(snap.stageY - 8.5) < 0.01,
+              "manual XY move works right after stop");
+        check(std::abs(snap.stageZ - 4.2) < 0.01, "manual Z move works right after stop");
+
         // Connect while connected must not restart the CCD.
         auto ccdConnects = [] {
             int n = 0;

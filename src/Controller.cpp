@@ -80,12 +80,14 @@ void Controller::run() {
             } catch (const std::exception& e) {
                 Log::error(e.what());
             }
+            stop_ = false;
             {
                 std::lock_guard<std::mutex> lock(mutex_);
                 if (snap_.activity != Activity::Closed) snap_.activity = Activity::Idle;
             }
         }
         try {
+            stop_ = false;
             applyPending();
         } catch (const std::exception& e) {
             Log::error(e.what());

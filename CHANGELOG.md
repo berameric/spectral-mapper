@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.3
+
+- Fix manual stage moves (Go to, Jog, Z focus) failing with `Stopped by user`
+  after stopping live view, stopping a scan, or disconnecting/reconnecting.
+
 ## 0.2.2
 
 - Add Spectral Mapper application icon (Windows `.exe` and window/taskbar icon).
