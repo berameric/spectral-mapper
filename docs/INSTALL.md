@@ -5,7 +5,9 @@ LabVIEW, NI-VISA, Qt or the Visual C++ redistributable are **not** needed.
 
 ## 1. Andor CCD driver
 
-Install the **Andor SDK2** or **Andor SOLIS** (either one installs the CCD driver).
+Install the **Andor SDK2** or **Andor SOLIS** (either one installs the CCD driver)
+from the [Andor Downloads portal](https://andor.oxinst.com/downloads) (requires an
+Oxford Instruments / Andor account, or use the USB media shipped with the camera).
 Spectral Mapper uses the file `atmcd64d.dll` from that installation.
 
 If Spectral Mapper later says `atmcd64d.dll not found`, copy `atmcd64d.dll`
@@ -17,12 +19,15 @@ from the Andor installation folder (for example `C:\Program Files\Andor SDK\` or
 
 Connect the MDT693B by USB and switch it on. Open **Device Manager →
 Ports (COM & LPT)**. If a new COM port appears, nothing else is needed.
-If not, install the driver from the Thorlabs MDT693B software package
+If not, install the driver from the [Thorlabs MDT693B software package](https://www.thorlabs.com/software_pages/ViewSoftwarePage.cfm?Code=MDT693B)
 (thorlabs.com → MDT693B → Software).
 
 ### Closed-loop stage (KPC101 or BPC303)
 
-Install **Thorlabs Kinesis (64-bit)** from thorlabs.com → Software → Kinesis.
+Install **Thorlabs Kinesis (64-bit)** from the
+[Thorlabs Motion Control software page](https://www.thorlabs.com/software_pages/ViewSoftwarePage.cfm?Code=Motion_Control)
+(thorlabs.com → Software → Kinesis; choose **Kinesis 64-Bit Software for Windows**,
+not XA).
 It installs the controller drivers and the files Spectral Mapper uses.
 
 - Connect the strain-gauge (feedback) cables between the stage and the controller(s).
