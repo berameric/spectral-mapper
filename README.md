@@ -27,8 +27,8 @@ Get the latest Windows version from **[Releases](../../releases/latest)**
 | Device | Driver | Status |
 |---|---|---|
 | Andor Newton CCD, conventional or EMCCD | [Andor SDK2 / SOLIS](https://andor.oxinst.com/downloads) | supported; EM gain appears automatically on EMCCDs |
-| NanoMax 300, open loop, with Thorlabs MDT693B | [Thorlabs MDT693B software](https://www.thorlabs.com/software_pages/ViewSoftwarePage.cfm?Code=MDT693B) (if COM port is missing) | supported |
-| NanoMax 300, closed loop (strain gauges, e.g. MAX311D), with three Thorlabs KPC101 K-Cubes or one BPC303 | [Thorlabs Kinesis (64-bit)](https://www.thorlabs.com/software_pages/ViewSoftwarePage.cfm?Code=Motion_Control) | supported |
+| NanoMax 300, open loop, with Thorlabs MDT693B | [Thorlabs MDT693B software](https://www.thorlabs.com/software-pages/mdt69xb?tabName=Software) (if COM port is missing) | supported |
+| NanoMax 300, closed loop (strain gauges, e.g. MAX311D), with three Thorlabs KPC101 K-Cubes or one BPC303 | [Thorlabs Kinesis (64-bit)](https://www.thorlabs.com/software-pages/Motion_Control) | supported |
 
 Windows 10/11, 64-bit. See [Installation](docs/INSTALL.md) for driver setup notes.
 

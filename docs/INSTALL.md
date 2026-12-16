@@ -19,13 +19,13 @@ from the Andor installation folder (for example `C:\Program Files\Andor SDK\` or
 
 Connect the MDT693B by USB and switch it on. Open **Device Manager →
 Ports (COM & LPT)**. If a new COM port appears, nothing else is needed.
-If not, install the driver from the [Thorlabs MDT693B software package](https://www.thorlabs.com/software_pages/ViewSoftwarePage.cfm?Code=MDT693B)
+If not, install the driver from the [Thorlabs MDT693B software package](https://www.thorlabs.com/software-pages/mdt69xb?tabName=Software)
 (thorlabs.com → MDT693B → Software).
 
 ### Closed-loop stage (KPC101 or BPC303)
 
 Install **Thorlabs Kinesis (64-bit)** from the
-[Thorlabs Motion Control software page](https://www.thorlabs.com/software_pages/ViewSoftwarePage.cfm?Code=Motion_Control)
+[Thorlabs Motion Control software page](https://www.thorlabs.com/software-pages/Motion_Control)
 (thorlabs.com → Software → Kinesis; choose **Kinesis 64-Bit Software for Windows**,
 not XA).
 It installs the controller drivers and the files Spectral Mapper uses.
