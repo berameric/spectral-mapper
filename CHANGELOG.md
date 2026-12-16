@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.2
+
+- Add Spectral Mapper application icon (Windows `.exe` and window/taskbar icon).
+- Fix Thorlabs MDT693B and Kinesis software download links in `README.md` and `docs/INSTALL.md`.
+- Add LAMDA Research Group / Istanbul University affiliation to `README.md`.
+
 ## 0.2.1
 
 - Automatically search standard Andor install folders (`Andor SDK`, `Andor SOLIS`,
