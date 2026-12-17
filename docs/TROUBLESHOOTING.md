@@ -2,7 +2,7 @@
 
 ## Step 1: Hardware check
 
-Press **Hardware check** in the top bar. It connects what is not connected and
+Choose **Support → Hardware check** (top right). It connects what is not connected and
 tests both devices step by step:
 
 | Step | What it does |
@@ -44,9 +44,9 @@ Each line shows **OK**, **WARN** or **FAIL** with the reason.
 
 If the problem cannot be fixed on site:
 
-1. Press **Hardware check** (so the report contains the device details).
-2. Press **Save support report…** in the result window, or **Save report** in
-   the top bar. The file `SpectralMapper-report-<date>.txt` is saved on the Desktop.
+1. Choose **Support → Hardware check** (so the report contains the device details).
+2. Press **Save support report…** in the result window, or choose
+   **Support → Save support report…**. The file `SpectralMapper-report-<date>.txt` is saved on the Desktop.
 3. E-mail this file to **b.berameric@gmail.com** (the program shows this
    address too) with a short description of what happened.
 

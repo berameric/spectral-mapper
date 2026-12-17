@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Time series**: spectra at one point, a set number of them, back to back or
+  one every *Interval* seconds. Saved as `t0001.txt` … in the usual format,
+  with `times.csv` (clock time, elapsed seconds, CCD temperature per spectrum)
+  and `series_info.txt`. Stop keeps what was measured. Needs only the CCD.
+- Simpler window: the stage type and port moved to *Setup…*, the hardware
+  check and support report to the *Support* menu. The data folder has its own
+  row under the top bar and is shared by mapping and time series. The
+  background is drawn on the spectrum plot when *Background* is ticked,
+  instead of in a second plot.
+- The piezo position read-out says *Set position · open loop, not measured*
+  for the MDT693B.
 - MDT693B (open loop): more repeatable positions. Every target is approached
   from below (`stage.approach_um`) to cancel piezo hysteresis, and long moves
   such as the jump back to the start of a row wait `stage.long_move_settle_ms`

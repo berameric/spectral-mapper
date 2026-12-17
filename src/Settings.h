@@ -48,6 +48,14 @@ struct Settings {
     double y0 = 0, y1 = 10, dy = 1;
     std::string outputDir = "data";
 
+    // Time series at one point
+    int seriesCount = 100;
+    double seriesIntervalS = 0;      // start to start; 0 = back to back
+
+    // Window
+    bool seriesMode = false;         // measurement panel shows Time series instead of Mapping
+    bool showBackground = false;     // draw the stored background on the spectrum plot
+
     // Shown with the support report: who to send it to. An empty value in
     // mapping.ini falls back to the maintainer.
     static constexpr const char* kDefaultSupportContact = "b.berameric@gmail.com";

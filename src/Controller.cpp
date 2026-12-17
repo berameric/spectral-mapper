@@ -21,6 +21,33 @@ static std::string num(double v, int decimals = 3) {
     return buf;
 }
 
+// "<outputDir>/<prefix><date>_<time>", e.g. data/map_20261217_140234.
+static std::string stampedFolder(const std::string& outputDir, const char* prefix) {
+    std::time_t t = std::time(nullptr);
+    char stamp[32];
+    std::strftime(stamp, sizeof stamp, "%Y%m%d_%H%M%S", std::localtime(&t));
+    return (fs::path(outputDir) / (prefix + std::string(stamp))).string();
+}
+
+// Creates the folder, adding _#2, _#3 ... so two measurements never share one.
+static std::string createFolder(std::string folder) {
+    for (int n = 2; fs::exists(folder); ++n)
+        folder = folder.substr(0, folder.find("_#")) + "_#" + std::to_string(n);
+    fs::create_directories(folder);
+    return folder;
+}
+
+// Local wall-clock time with milliseconds, e.g. "2026-12-17 14:02:34.125".
+static std::string wallClock() {
+    auto now = std::chrono::system_clock::now();
+    std::time_t t = std::chrono::system_clock::to_time_t(now);
+    int ms = int(std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count() % 1000);
+    char buf[48];
+    size_t n = std::strftime(buf, sizeof buf, "%Y-%m-%d %H:%M:%S", std::localtime(&t));
+    std::snprintf(buf + n, sizeof buf - n, ".%03d", ms);
+    return buf;
+}
+
 std::vector<double> gridAxis(double start, double end, double step) {
     std::vector<double> v;
     if (step <= 0) return {start};
@@ -439,7 +466,8 @@ void Controller::startLive() {
 void Controller::moveStage(double x, double y) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (snap_.activity == Activity::Scanning) return;  // the scan owns the stage
+        // A map owns the stage; a time series must stay on its point.
+        if (snap_.activity == Activity::Scanning || snap_.activity == Activity::TimeSeries) return;
         pendingX_ = x;
         pendingY_ = y;
     }
@@ -450,7 +478,7 @@ void Controller::moveStage(double x, double y) {
 void Controller::moveFocus(double z) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (snap_.activity == Activity::Scanning) return;
+        if (snap_.activity == Activity::Scanning || snap_.activity == Activity::TimeSeries) return;
         pendingZ_ = z;
     }
     pendingFocus_ = true;
@@ -460,10 +488,7 @@ void Controller::moveFocus(double z) {
 void Controller::startScan(const Settings& s) {
     ScanGrid grid{gridAxis(s.x0, s.x1, s.dx), gridAxis(s.y0, s.y1, s.dy)};
     // Every scan gets its own timestamped folder so nothing is overwritten.
-    std::time_t t = std::time(nullptr);
-    char stamp[32];
-    std::strftime(stamp, sizeof stamp, "%Y%m%d_%H%M%S", std::localtime(&t));
-    std::string folder = (fs::path(s.outputDir) / (std::string("map_") + stamp)).string();
+    std::string folder = stampedFolder(s.outputDir, "map_");
     post([this, s, grid, folder] { scanJob(s, grid, folder); });
 }
 
@@ -479,9 +504,7 @@ void Controller::scanJob(Settings s, ScanGrid grid, std::string folder) {
         throw DeviceError("Scan range must be inside 0.." + std::to_string(snap_.stage.travelUm) + " um");
     stage_->setSettleMs(s.settleMs);  // the window may have changed it since Connect
 
-    for (int n = 2; fs::exists(folder); ++n)  // never mix two scans in one folder
-        folder = folder.substr(0, folder.find("_#")) + "_#" + std::to_string(n);
-    fs::create_directories(folder);
+    folder = createFolder(folder);
     {
         std::ofstream info(fs::path(folder) / "scan_info.txt");
         info << "camera = " << snap_.camera.model << "\nexposure_s = " << snap_.actualExposureS
@@ -499,6 +522,7 @@ void Controller::scanJob(Settings s, ScanGrid grid, std::string folder) {
         snap_.grid = grid;
         snap_.scanDone = 0;
         snap_.scanFolder = folder;
+        snap_.lastFolder = folder;
         ++snap_.scanGeneration;
     }
     if (snap_.tempState != TempState::Stabilized && snap_.camera.model != "Simulated camera")
@@ -541,6 +565,122 @@ void Controller::scanJob(Settings s, ScanGrid grid, std::string folder) {
         throw DeviceError(std::string(e.what()) + ". " + where());
     }
     Log::info("Scan finished: " + folder);
+}
+
+void Controller::startTimeSeries(const Settings& s) {
+    std::string folder = stampedFolder(s.outputDir, "series_");
+    post([this, s, folder] { seriesJob(s, folder); });
+}
+
+// Spectra at a fixed point. Each one is written as t0001.txt ... in the
+// LabVIEW format, and times.csv gets a row as soon as it is saved, so a
+// stopped series keeps everything measured so far. The interval is start to
+// start; when a spectrum takes longer than the interval they run back to back.
+void Controller::seriesJob(Settings s, std::string folder) {
+    if (!camera_) throw DeviceError("Camera is not connected");
+    const int n = std::max(1, s.seriesCount);
+    const double interval = std::max(0.0, s.seriesIntervalS);
+    folder = createFolder(folder);
+    {
+        std::ofstream info(fs::path(folder) / "series_info.txt");
+        info << "camera = " << snap_.camera.model << "\nexposure_s = " << snap_.actualExposureS
+             << "\nem_gain = " << (snap_.camera.hasEM ? std::to_string(s.emGain) : "n/a")
+             << "\ncamera_temp_c = " << snap_.tempC << "\nbackground_subtracted = " << (subtract_ && snap_.hasBackground)
+             << "\ncenter_nm = " << s.centerNm << "\nspan_nm = " << s.spanNm << "\nlaser_nm = " << s.laserNm
+             << "\nspectra = " << n << "\ninterval_s = " << interval << " (start to start, 0 = back to back)";
+        if (stage_)
+            info << "\nstage = " << snap_.stage.model << " at x " << snap_.stageX << ", y " << snap_.stageY
+                 << ", z " << snap_.stageZ << " um";
+        else
+            info << "\nstage = not connected";
+        info << "\n";
+    }
+    std::string timesPath = (fs::path(folder) / "times.csv").string();
+    std::ofstream times(timesPath);
+    if (!times) throw DeviceError("Cannot write " + timesPath + ". Is the disk full or the folder read-only?");
+    times << "index,file,time,elapsed_s,ccd_temp_c\n";
+
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        snap_.activity = Activity::TimeSeries;
+        snap_.seriesTotal = size_t(n);
+        snap_.seriesDone = 0;
+        snap_.seriesNextInS = 0;
+        snap_.seriesFolder = folder;
+        snap_.lastFolder = folder;
+    }
+    if (snap_.tempState != TempState::Stabilized && snap_.camera.model != "Simulated camera")
+        Log::warn("Camera temperature is not stabilized yet.");
+    Log::info("Time series started: " + std::to_string(n) + " spectra, " +
+              (interval > 0 ? "every " + num(interval) + " s" : std::string("back to back")) + " -> " + folder);
+
+    SpectralAxis axis;
+    int done = 0;
+    const int digits = std::max(4, int(std::to_string(n).size()));
+    auto where = [&] {
+        return "Time series stopped at spectrum " + std::to_string(done) + " of " + std::to_string(n) + ". The " +
+               std::to_string(done) + " measured spectra are saved in " + folder;
+    };
+    using Clock = std::chrono::steady_clock;
+    const auto t0 = Clock::now();
+    auto nextTemp = t0;
+    bool warnedLate = false;
+    try {
+        for (int i = 0; i < n; ++i) {
+            // Wait for this spectrum's start time, keeping the temperature read-out alive.
+            auto due = t0 + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(i * interval));
+            for (auto now = Clock::now(); now < due; now = Clock::now()) {
+                if (stop_) throw Aborted();
+                {
+                    std::lock_guard<std::mutex> lock(mutex_);
+                    snap_.seriesNextInS = std::chrono::duration<double>(due - now).count();
+                }
+                if (now >= nextTemp) {
+                    pollTemperature();
+                    nextTemp = now + 1s;
+                }
+                std::this_thread::sleep_for(std::min<Clock::duration>(due - now, 20ms));
+            }
+            if (stop_) throw Aborted();
+            auto start = Clock::now();
+            if (interval > 0 && !warnedLate && start - due > 100ms) {
+                warnedLate = true;
+                Log::warn("One spectrum takes longer than the " + num(interval) +
+                          " s interval (exposure + readout); the spectra are taken back to back.");
+            }
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                snap_.seriesNextInS = 0;
+            }
+            std::string stamp = wallClock();
+            double elapsed = std::chrono::duration<double>(start - t0).count();
+            std::vector<double> spec = acquireOne();
+            if (axis.wavelengthNm.size() != spec.size())
+                axis = makeAxis(int(spec.size()), s.centerNm, s.spanNm, s.laserNm);
+            char name[32];
+            std::snprintf(name, sizeof name, "t%0*d.txt", digits, i + 1);
+            std::string file = (fs::path(folder) / name).string();
+            if (!writeSpectrumFile(file, axis, spec))
+                throw DeviceError("Cannot write " + file + ". Is the disk full or the folder read-only?");
+            pollTemperature();
+            float temp;
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                temp = snap_.tempC;
+                snap_.seriesDone = size_t(++done);
+            }
+            times << i + 1 << ',' << name << ',' << stamp << ',' << num(elapsed) << ',' << num(temp, 1) << '\n';
+            times.flush();
+            if (!times) throw DeviceError("Cannot write " + timesPath + ". Is the disk full or the folder read-only?");
+            if (!camera_) throw DeviceError("CCD disconnected");
+        }
+    } catch (const Aborted&) {
+        Log::info(where());
+        throw;
+    } catch (const std::exception& e) {
+        throw DeviceError(std::string(e.what()) + ". " + where());
+    }
+    Log::info("Time series finished: " + folder);
 }
 
 // Release both devices immediately without blocking on CCD warmup.

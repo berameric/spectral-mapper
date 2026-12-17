@@ -2,8 +2,12 @@
 // 3 x 2 grid, and check the files in the output folder.
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
+#include <fstream>
+#include <string>
 #include <thread>
+#include <vector>
 
 #include "Controller.h"
 #include "Log.h"
@@ -113,6 +117,47 @@ int main() {
         check(std::abs(snap.stageX - 7.5) < 0.01 && std::abs(snap.stageY - 8.5) < 0.01,
               "manual XY move works right after stop");
         check(std::abs(snap.stageZ - 4.2) < 0.01, "manual Z move works right after stop");
+
+        // Time series: 4 spectra, one every 0.15 s, at the current position.
+        auto csvRows = [](const std::string& folder) {
+            std::ifstream in(fs::path(folder) / "times.csv");
+            std::vector<std::string> rows;
+            for (std::string line; std::getline(in, line);) rows.push_back(line);
+            return rows;
+        };
+        s.seriesCount = 4;
+        s.seriesIntervalS = 0.15;
+        c.startTimeSeries(s);
+        check(waitIdle(c, 10s), "time series finishes");
+        snap = c.snapshot();
+        check(snap.seriesDone == 4 && snap.seriesTotal == 4, "4 spectra in the time series");
+        check(fs::path(snap.seriesFolder).filename().string().rfind("series_", 0) == 0, "series_<date> folder");
+        check(snap.lastFolder == snap.seriesFolder, "Open shows the time series folder");
+        for (const char* f : {"t0001.txt", "t0004.txt", "series_info.txt"})
+            check(fs::exists(fs::path(snap.seriesFolder) / f), f);
+        std::vector<std::string> rows = csvRows(snap.seriesFolder);
+        check(rows.size() == 5 && rows[0] == "index,file,time,elapsed_s,ccd_temp_c", "times.csv header + 4 rows");
+        if (rows.size() == 5) {
+            double t1 = std::atof(rows[1].substr(rows[1].rfind(',', rows[1].rfind(',') - 1) + 1).c_str());
+            double t4 = std::atof(rows[4].substr(rows[4].rfind(',', rows[4].rfind(',') - 1) + 1).c_str());
+            check(rows[4].rfind("4,t0004.txt,", 0) == 0, "row names its file");
+            check(t1 < 0.05 && t4 > 0.44 && t4 < 0.6, "spectra start on the interval");
+        }
+
+        // The stage stays put during a time series, and Stop keeps what was measured.
+        s.seriesCount = 50;
+        s.seriesIntervalS = 0.05;
+        c.startTimeSeries(s);
+        std::this_thread::sleep_for(200ms);
+        check(c.snapshot().activity == Activity::TimeSeries, "time series running");
+        c.moveStage(1, 1);
+        std::this_thread::sleep_for(200ms);
+        c.stop();
+        check(waitIdle(c, 5s), "stop interrupts a time series");
+        snap = c.snapshot();
+        check(std::abs(snap.stageX - 7.5) < 0.01 && std::abs(snap.stageY - 8.5) < 0.01, "stage does not move during a time series");
+        check(snap.seriesDone > 0 && snap.seriesDone < 50, "time series was cut short");
+        check(csvRows(snap.seriesFolder).size() == snap.seriesDone + 1, "times.csv has every measured spectrum");
 
         // Connect while connected must not restart the CCD.
         auto ccdConnects = [] {

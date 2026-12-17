@@ -8,5 +8,5 @@ stage, the MDT693B USB driver (open loop) or Thorlabs Kinesis (closed loop,
 KPC101 / BPC303). See the
 [installation guide](https://github.com/{{REPO}}/blob/main/docs/INSTALL.md).
 
-Problems: press **Hardware check**, then **Save support report…**, and e-mail the
+Problems: choose **Support → Hardware check**, then **Save support report…**, and e-mail the
 report file to b.berameric@gmail.com.

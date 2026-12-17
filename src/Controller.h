@@ -12,7 +12,7 @@
 #include "Devices.h"
 #include "Settings.h"
 
-enum class Activity { Idle, Busy, Live, Scanning, WarmingUp, Closed };
+enum class Activity { Idle, Busy, Live, Scanning, TimeSeries, WarmingUp, Closed };
 
 // One line of the hardware check.
 struct CheckItem {
@@ -50,6 +50,12 @@ struct Snapshot {
     std::string scanFolder;
     unsigned scanGeneration = 0;    // changes whenever a new map point arrives
 
+    // Time series: spectra taken so far, spectra asked for, seconds until the next one.
+    size_t seriesDone = 0, seriesTotal = 0;
+    double seriesNextInS = 0;
+    std::string seriesFolder;
+    std::string lastFolder;  // folder of the last map or time series
+
     std::vector<CheckItem> check;   // last hardware check
     DeviceFacts cameraFacts, stageFacts;
     unsigned checkGeneration = 0;
@@ -77,6 +83,9 @@ public:
     void moveStage(double x, double y);
     void moveFocus(double z);
     void startScan(const Settings& s);
+    // s.seriesCount spectra at the current stage position, one every
+    // s.seriesIntervalS seconds (0 = back to back). Needs only the CCD.
+    void startTimeSeries(const Settings& s);
     void stop() { stop_ = true; }
     // Turns the cooler off, waits until the CCD is warmer than warmC, then
     // releases the CCD and the stage. The program can connect again afterwards.
@@ -99,6 +108,7 @@ private:
     void applyPending();
     std::vector<double> acquireOne();
     void scanJob(Settings s, ScanGrid grid, std::string folder);
+    void seriesJob(Settings s, std::string folder);
     void setActivity(Activity a);
 
     std::unique_ptr<Camera> camera_;

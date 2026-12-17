@@ -71,6 +71,10 @@ const std::map<std::string, Field>& fields() {
         {"scan.y1", field(&Settings::y1)},
         {"scan.dy", field(&Settings::dy)},
         {"scan.output_dir", field(&Settings::outputDir)},
+        {"series.count", field(&Settings::seriesCount)},
+        {"series.interval_s", field(&Settings::seriesIntervalS)},
+        {"ui.time_series_mode", field(&Settings::seriesMode)},
+        {"ui.show_background", field(&Settings::showBackground)},
         {"support.contact", field(&Settings::supportContact)},
     };
     return table;

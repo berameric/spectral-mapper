@@ -15,15 +15,19 @@ class QProgressBar;
 class QPushButton;
 class QRadioButton;
 class QSpinBox;
+class QStackedWidget;
 class QTimer;
+class QAction;
 class QCustomPlot;
 class QCPGraph;
 class QCPTextElement;
 
-// The single window. Top: device choice and Connect. Left: CCD,
-// piezo stage and mapping cards. Right: the spectrum (large) and the stored
-// background below it. All hardware work happens in Controller's thread; a timer
-// copies its snapshot into the widgets.
+// The single window. Top: connection status and Connect, then the data
+// folder. Left: CCD, piezo stage and the measurement card (Mapping or Time
+// series). Right: the spectrum. The stage type and port live in the Setup
+// dialog, the hardware check and support report in the Support menu. All
+// hardware work happens in Controller's thread; a timer copies its snapshot
+// into the widgets.
 class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
@@ -34,16 +38,20 @@ protected:
 
 private:
     QWidget* buildTopBar();
+    void buildSetupDialog();
+    QWidget* buildDataFolder();
     QWidget* buildCcd();
     QWidget* buildSpectrometer();
     QWidget* buildStage();
-    QWidget* buildMapping();
+    QWidget* buildMeasure();
+    QWidget* buildMappingPage();
+    QWidget* buildSeriesPage();
     QWidget* buildPlots();
 
     void refresh();
     void updatePanels(const Snapshot& snap);
     void updateSpectrum(const Snapshot& snap, bool force);
-    void updateGridInfo();
+    void updateEstimates();
     void showMessages();
     void showCheckResults(const Snapshot& snap);
     void saveSupportReport();
@@ -58,10 +66,17 @@ private:
     QString settingsPath_;
 
     // Top bar
-    QComboBox *stageCombo_, *portCombo_;
-    QPushButton *connectBtn_, *disconnectBtn_, *refreshPortsBtn_, *checkBtn_, *reportBtn_;
-    QLabel* portLabel_;
+    QPushButton *connectBtn_, *disconnectBtn_, *setupBtn_, *supportBtn_;
+    QAction* checkAction_;
     QLabel *ccdStatus_, *stageStatus_;
+    // Setup dialog: stage type and port / serial numbers
+    QDialog* setupDlg_;
+    QComboBox *stageCombo_, *portCombo_;
+    QPushButton* refreshPortsBtn_;
+    QLabel *portLabel_, *setupHint_;
+    // Data folder
+    QLineEdit* folderEdit_;
+    QPushButton *browseBtn_, *openBtn_;
     // CCD
     QFrame* ccdCard_;
     QLabel *tempPill_, *emLabel_;
@@ -73,20 +88,25 @@ private:
     QDoubleSpinBox *lowerEdge_, *center_, *upperEdge_, *laser_;
     // Piezo stage
     QFrame* stageCard_;
-    QLabel *posX_, *posY_, *posZ_;
+    QLabel *posTitle_, *posX_, *posY_, *posZ_;
     QDoubleSpinBox *gotoX_, *gotoY_, *gotoZ_, *jogStep_, *focusStep_;
-    // Mapping
-    QFrame* mapCard_;
+    // Measurement: Mapping or Time series, one Start / Stop for both
+    QPushButton *modeMap_, *modeSeries_;
+    QStackedWidget* modeStack_;
+    QWidget *mapPage_, *seriesPage_;
     QDoubleSpinBox *x0_, *x1_, *dx_, *y0_, *y1_, *dy_;
     QSpinBox* settle_;
     QLabel* gridInfo_;
-    QLineEdit* folderEdit_;
-    QPushButton *browseBtn_, *openBtn_, *startBtn_, *stopBtn_;
+    QSpinBox* seriesCount_;
+    QDoubleSpinBox* seriesInterval_;
+    QLabel* seriesInfo_;
+    QPushButton *startBtn_, *stopBtn_;
     QProgressBar* progress_;
-    QLabel* mapStatus_;  // "Point k / N · X, Y" while mapping
-    // Plots
-    QCustomPlot *specPlot_, *bgPlot_;
+    QLabel* runStatus_;  // "Point k / N" or "Spectrum k / N" while measuring
+    // Plot
+    QCustomPlot* specPlot_;
     QPushButton *axisNm_, *axisRaman_;  // spectrum x axis mode switch
+    QCheckBox* showBg_;
     QCPGraph *specGraph_, *bgGraph_;
     QCPTextElement* specTitle_;
     // Status bar

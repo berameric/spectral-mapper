@@ -20,13 +20,14 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMenu>
 #include <QMessageBox>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QRadioButton>
 #include <QSignalBlocker>
 #include <QSpinBox>
-#include <QSplitter>
+#include <QStackedWidget>
 #include <QStatusBar>
 #include <QTimer>
 #include <QUrl>
@@ -101,7 +102,6 @@ QPushButton#stop:hover { background: #bf3a3a; }
 QProgressBar { background: #2b3038; border: none; border-radius: 4px; max-height: 8px; }
 QProgressBar::chunk { background: #3b82f6; border-radius: 4px; }
 QStatusBar { background: #1b1e23; border-top: 1px solid #2f343c; }
-QSplitter::handle { background: #16191d; }
 )";
 
 const char* kPillOff = "background:#2f343c; color:#9aa4b2;";
@@ -186,6 +186,7 @@ QString activityText(Activity a) {
         case Activity::Busy: return "Working…";
         case Activity::Live: return "Live";
         case Activity::Scanning: return "Mapping";
+        case Activity::TimeSeries: return "Time series";
         case Activity::WarmingUp: return "Warming up CCD";
         case Activity::Closed: return "Closed";
     }
@@ -231,7 +232,7 @@ MainWindow::MainWindow(Controller& c, Settings& s, QString settingsPath)
     ll->setSpacing(8);
     ll->addWidget(buildCcd());
     ll->addWidget(buildStage());
-    ll->addWidget(buildMapping());
+    ll->addWidget(buildMeasure());
     ll->addStretch();
 
     auto* body = new QHBoxLayout;
@@ -245,6 +246,7 @@ MainWindow::MainWindow(Controller& c, Settings& s, QString settingsPath)
     rl->setContentsMargins(8, 8, 8, 8);
     rl->setSpacing(8);
     rl->addWidget(buildTopBar());
+    rl->addWidget(buildDataFolder());
     rl->addLayout(body, 1);
     setCentralWidget(root);
 
@@ -261,12 +263,74 @@ MainWindow::MainWindow(Controller& c, Settings& s, QString settingsPath)
     resize(1400, 900);
 }
 
-// Device choice, port and Connect, plus what is connected.
+// What is connected, Connect / Disconnect, and the rarely used Setup and
+// Support on the right.
 QWidget* MainWindow::buildTopBar() {
     auto* bar = new QFrame;
     bar->setObjectName("topBar");
     auto* f = new QHBoxLayout(bar);
     f->setContentsMargins(12, 8, 12, 8);
+    buildSetupDialog();
+    connectBtn_ = button("Connect", "primary");
+    connectBtn_->setFixedWidth(100);
+    connectBtn_->setToolTip("Connect the devices that are not connected yet");
+    disconnectBtn_ = button("Disconnect");
+    disconnectBtn_->setFixedWidth(100);
+    disconnectBtn_->setToolTip("Release the CCD and the piezo stage");
+    setupBtn_ = button("Setup…");
+    setupBtn_->setToolTip("Piezo stage type and port");
+    supportBtn_ = button("Support");
+    auto* menu = new QMenu(supportBtn_);
+    checkAction_ = menu->addAction("Hardware check");
+    checkAction_->setToolTip("Tests the CCD and the piezo stage step by step (takes a 0.1 s frame and "
+                             "moves the stage 0.5 µm in X and back)");
+    QAction* reportAction = menu->addAction("Save support report…");
+    menu->setToolTipsVisible(true);
+    supportBtn_->setMenu(menu);
+    ccdStatus_ = new QLabel;
+    stageStatus_ = new QLabel;
+
+    f->addWidget(ccdStatus_);
+    f->addSpacing(8);
+    f->addWidget(stageStatus_);
+    f->addSpacing(14);
+    f->addWidget(connectBtn_);
+    f->addWidget(disconnectBtn_);
+    f->addStretch();
+    f->addWidget(setupBtn_);
+    f->addWidget(supportBtn_);
+
+    connect(connectBtn_, &QPushButton::clicked, this, [this] {
+        s_.cameraBackend = "andor";
+        storeStageTarget();
+        saveSettings();
+        ctl_.connect(s_);
+    });
+    connect(setupBtn_, &QPushButton::clicked, this, [this] {
+        setupDlg_->show();
+        setupDlg_->raise();
+    });
+    connect(checkAction_, &QAction::triggered, this, [this] {
+        s_.cameraBackend = "andor";
+        storeStageTarget();
+        saveSettings();
+        checkRequested_ = true;
+        ctl_.runHardwareCheck(s_);
+    });
+    connect(reportAction, &QAction::triggered, this, &MainWindow::saveSupportReport);
+    connect(disconnectBtn_, &QPushButton::clicked, this, [this] {
+        saveSettings();
+        ctl_.disconnect(s_.shutdownWarmTempC);
+    });
+    return bar;
+}
+
+// Piezo stage type and its port (MDT693B) or serial numbers (Kinesis). Set
+// once per PC, so it is kept out of the main window.
+void MainWindow::buildSetupDialog() {
+    setupDlg_ = new QDialog(this);
+    setupDlg_->setWindowTitle("Setup");
+    setupDlg_->setMinimumWidth(460);
     stageCombo_ = new QComboBox;
     stageCombo_->addItem("MDT693B (open loop)", "mdt693b");
     stageCombo_->addItem("KPC101 x3 (closed loop)", "kpc101");
@@ -286,58 +350,32 @@ QWidget* MainWindow::buildTopBar() {
     });
     connect(stageCombo_, &QComboBox::currentIndexChanged, this, [this] { refreshStageTargets(true); });
     refreshStageTargets(true);
-    connectBtn_ = button("Connect", "primary");
-    connectBtn_->setFixedWidth(100);
-    connectBtn_->setToolTip("Connect the devices that are not connected yet");
-    disconnectBtn_ = button("Disconnect");
-    disconnectBtn_->setFixedWidth(100);
-    disconnectBtn_->setToolTip("Release the CCD and the piezo stage");
-    checkBtn_ = button("Hardware check");
-    checkBtn_->setToolTip("Tests the CCD and the piezo stage step by step (takes a 0.1 s frame and "
-                          "moves the stage 0.5 µm in X and back)");
-    reportBtn_ = button("Save report");
-    reportBtn_->setToolTip("Saves a support report file to send to the person who maintains the program");
-    ccdStatus_ = new QLabel;
-    stageStatus_ = new QLabel;
+    setupHint_ = named("", "hint");
+    setupHint_->setWordWrap(true);
 
-    f->addWidget(named("CCD", "axisName"));
-    f->addWidget(new QLabel("Andor"));
-    f->addSpacing(14);
-    f->addWidget(named("PIEZO STAGE", "axisName"));
-    f->addWidget(stageCombo_);
-    f->addWidget(portLabel_);
-    f->addWidget(portCombo_);
-    f->addWidget(refreshPortsBtn_);
-    f->addSpacing(14);
-    f->addWidget(connectBtn_);
-    f->addWidget(disconnectBtn_);
-    f->addSpacing(20);
-    f->addWidget(ccdStatus_);
-    f->addSpacing(8);
-    f->addWidget(stageStatus_);
-    f->addStretch();
-    f->addWidget(checkBtn_);
-    f->addWidget(reportBtn_);
-
-    connect(connectBtn_, &QPushButton::clicked, this, [this] {
-        s_.cameraBackend = "andor";
+    auto* form = new QGridLayout;
+    form->setHorizontalSpacing(8);
+    form->setVerticalSpacing(8);
+    form->addWidget(named("PIEZO STAGE", "axisName"), 0, 0);
+    form->addWidget(stageCombo_, 0, 1, 1, 2);
+    form->addWidget(portLabel_, 1, 0);
+    form->addWidget(portCombo_, 1, 1);
+    form->addWidget(refreshPortsBtn_, 1, 2);
+    form->setColumnStretch(1, 1);
+    auto* close = button("Close", "primary");
+    auto* buttons = new QHBoxLayout;
+    buttons->addStretch();
+    buttons->addWidget(close);
+    auto* v = new QVBoxLayout(setupDlg_);
+    v->addLayout(form);
+    v->addWidget(setupHint_);
+    v->addSpacing(8);
+    v->addLayout(buttons);
+    connect(close, &QPushButton::clicked, setupDlg_, &QDialog::accept);
+    connect(setupDlg_, &QDialog::finished, this, [this] {
         storeStageTarget();
         saveSettings();
-        ctl_.connect(s_);
     });
-    connect(checkBtn_, &QPushButton::clicked, this, [this] {
-        s_.cameraBackend = "andor";
-        storeStageTarget();
-        saveSettings();
-        checkRequested_ = true;
-        ctl_.runHardwareCheck(s_);
-    });
-    connect(reportBtn_, &QPushButton::clicked, this, &MainWindow::saveSupportReport);
-    connect(disconnectBtn_, &QPushButton::clicked, this, [this] {
-        saveSettings();
-        ctl_.disconnect(s_.shutdownWarmTempC);
-    });
-    return bar;
 }
 
 bool MainWindow::isKinesis() const {
@@ -381,6 +419,43 @@ void MainWindow::storeStageTarget() {
     s_.stageBackend = stageCombo_->currentData().toString().toStdString();
     std::string v = portCombo_->currentText().trimmed().toStdString();
     (isKinesis() ? s_.stageSerials : s_.stagePort) = v.empty() && isKinesis() ? "auto" : v;
+}
+
+// Where maps and time series are saved, in full view: every measurement gets
+// its own new folder inside it.
+QWidget* MainWindow::buildDataFolder() {
+    auto* bar = new QFrame;
+    bar->setObjectName("topBar");
+    auto* h = new QHBoxLayout(bar);
+    h->setContentsMargins(12, 4, 12, 4);
+    h->setSpacing(6);
+    folderEdit_ = new QLineEdit(QDir::toNativeSeparators(QString::fromStdString(s_.outputDir)));
+    folderEdit_->setToolTip("Each map is saved in a new map_<date>_<time> folder and each time series in a "
+                            "new series_<date>_<time> folder inside this folder.");
+    browseBtn_ = button("Browse…");
+    openBtn_ = button("Open");
+    openBtn_->setToolTip("Open the folder of the last measurement");
+    h->addWidget(named("DATA FOLDER", "axisName"));
+    h->addWidget(folderEdit_, 1);
+    h->addWidget(browseBtn_);
+    h->addWidget(openBtn_);
+
+    connect(folderEdit_, &QLineEdit::editingFinished, this,
+            [this] { s_.outputDir = folderEdit_->text().trimmed().toStdString(); });
+    connect(browseBtn_, &QPushButton::clicked, this, [this] {
+        QString d = QFileDialog::getExistingDirectory(this, "Save measurements in", folderEdit_->text());
+        if (d.isEmpty()) return;
+        folderEdit_->setText(QDir::toNativeSeparators(d));
+        s_.outputDir = d.toStdString();
+        saveSettings();
+    });
+    connect(openBtn_, &QPushButton::clicked, this, [this] {
+        std::string last = ctl_.snapshot().lastFolder;
+        QString dir = QString::fromStdString(last.empty() ? s_.outputDir : last);
+        QDir().mkpath(dir);
+        QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
+    });
+    return bar;
 }
 
 QWidget* MainWindow::buildCcd() {
@@ -439,7 +514,7 @@ QWidget* MainWindow::buildCcd() {
     connect(exposure_, &QDoubleSpinBox::valueChanged, this, [this](double v) {
         s_.exposureS = float(v);
         ctl_.setExposure(s_.exposureS);
-        updateGridInfo();
+        updateEstimates();
     });
     connect(emGain_, &QSpinBox::valueChanged, this, [this](int v) {
         s_.emGain = v;
@@ -483,8 +558,10 @@ QWidget* MainWindow::buildSpectrometer() {
     h->addWidget(laser_);
     h->addSpacing(14);
     // Two-button switch: the selected mode is filled blue.
-    axisNm_ = button("Wavelength (nm)", "segLeft");
-    axisRaman_ = button("Raman shift (cm⁻¹)", "segRight");
+    axisNm_ = button("nm", "segLeft");
+    axisNm_->setToolTip("Show the spectrum against wavelength");
+    axisRaman_ = button("Raman cm⁻¹", "segRight");
+    axisRaman_->setToolTip("Show the spectrum against Raman shift from the laser line");
     auto* modes = new QButtonGroup(bar);
     for (auto* b : {axisNm_, axisRaman_}) {
         b->setCheckable(true);
@@ -492,13 +569,21 @@ QWidget* MainWindow::buildSpectrometer() {
     }
     modes->setExclusive(true);
     (s_.axisRaman ? axisRaman_ : axisNm_)->setChecked(true);
-    h->addWidget(named("SHOW", "axisName"));
     auto* seg = new QHBoxLayout;
     seg->setSpacing(0);
     seg->addWidget(axisNm_);
     seg->addWidget(axisRaman_);
     h->addLayout(seg);
+    h->addSpacing(14);
+    showBg_ = new QCheckBox("Background");
+    showBg_->setChecked(s_.showBackground);
+    showBg_->setToolTip("Also draw the stored background (raw counts, green)");
+    h->addWidget(showBg_);
     h->addStretch();
+    connect(showBg_, &QCheckBox::toggled, this, [this](bool on) {
+        s_.showBackground = on;
+        updateSpectrum(ctl_.snapshot(), true);
+    });
     connect(axisRaman_, &QPushButton::toggled, this, [this](bool raman) {
         s_.axisRaman = raman;
         updateSpectrum(ctl_.snapshot(), true);
@@ -535,21 +620,20 @@ QWidget* MainWindow::buildStage() {
     QGridLayout* g;
     stageCard_ = card("Piezo Stage", g);
 
-    // Live position readout.
-    auto readout = [](QLabel*& value, const QString& axis) {
-        auto* box = new QVBoxLayout;
-        box->setSpacing(2);
-        box->addWidget(named(axis, "axisName"));
+    // Live position readout. On an open-loop stage it is the commanded
+    // position: nothing measures where the stage really is.
+    posTitle_ = named("POSITION µm", "axisName");
+    g->addWidget(posTitle_, 0, 0, 1, 3);
+    auto readout = [](QLabel*& value) {
         value = named("–", "readout");
         value->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-        box->addWidget(value);
-        return box;
+        return value;
     };
     auto* pos = new QHBoxLayout;
-    pos->addLayout(readout(posX_, "X (µm)"));
-    pos->addLayout(readout(posY_, "Y (µm)"));
-    pos->addLayout(readout(posZ_, "Z (µm)"));
-    g->addLayout(pos, 0, 0, 1, 3);
+    pos->addWidget(readout(posX_));
+    pos->addWidget(readout(posY_));
+    pos->addWidget(readout(posZ_));
+    g->addLayout(pos, 1, 0, 1, 3);
 
     // Go to: only the axes that change are moved.
     gotoX_ = spin(0, s_.travelUm, 3, 0);
@@ -561,7 +645,8 @@ QWidget* MainWindow::buildStage() {
     goRow->addWidget(gotoY_);
     goRow->addWidget(gotoZ_);
     goRow->addWidget(goBtn);
-    g->addLayout(goRow, 1, 0, 1, 3);
+    g->addWidget(named("GO TO µm", "axisName"), 2, 0, 1, 3);
+    g->addLayout(goRow, 3, 0, 1, 3);
 
     // Jog: XY cross pad, Z column, step sizes. Works during live view too.
     jogStep_ = spin(0.001, s_.travelUm, 3, 1.0, " µm");
@@ -612,7 +697,7 @@ QWidget* MainWindow::buildStage() {
     jogRow->addLayout(pad);
     jogRow->addSpacing(16);
     jogRow->addLayout(steps, 1);
-    g->addLayout(jogRow, 2, 0, 1, 3);
+    g->addLayout(jogRow, 4, 0, 1, 3);
 
     connect(goBtn, &QPushButton::clicked, this, [this] {
         Snapshot snap = ctl_.snapshot();
@@ -626,10 +711,78 @@ QWidget* MainWindow::buildStage() {
     return stageCard_;
 }
 
-QWidget* MainWindow::buildMapping() {
+// Mapping or Time series, chosen with the switch in the title. Both share
+// one Start / STOP, progress bar and status line.
+QWidget* MainWindow::buildMeasure() {
+    modeMap_ = button("Mapping", "segLeft");
+    modeSeries_ = button("Time series", "segRight");
+    auto* modes = new QButtonGroup(this);
+    auto* seg = new QWidget;
+    auto* sl = new QHBoxLayout(seg);
+    sl->setContentsMargins(0, 0, 0, 0);
+    sl->setSpacing(0);
+    for (auto* b : {modeMap_, modeSeries_}) {
+        b->setCheckable(true);
+        modes->addButton(b);
+        sl->addWidget(b);
+    }
+    modes->setExclusive(true);
     QGridLayout* g;
-    mapCard_ = card("Mapping", g);
+    QFrame* c = card("Measure", g, seg);
 
+    mapPage_ = buildMappingPage();
+    seriesPage_ = buildSeriesPage();
+    modeStack_ = new QStackedWidget;
+    modeStack_->addWidget(mapPage_);
+    modeStack_->addWidget(seriesPage_);
+    g->addWidget(modeStack_, 0, 0);
+
+    startBtn_ = button("Start", "start");
+    startBtn_->setMinimumHeight(38);
+    stopBtn_ = button("STOP", "stop");
+    stopBtn_->setMinimumHeight(38);
+    progress_ = new QProgressBar;
+    progress_->setTextVisible(false);
+    runStatus_ = named("", "hint");
+    g->addWidget(startBtn_, 1, 0);
+    g->addWidget(stopBtn_, 2, 0);
+    g->addWidget(progress_, 3, 0);
+    g->addWidget(runStatus_, 4, 0);
+
+    auto showMode = [this](bool series) {
+        s_.seriesMode = series;
+        modeStack_->setCurrentWidget(series ? seriesPage_ : mapPage_);
+        startBtn_->setText(series ? "Start time series" : "Start mapping");
+    };
+    (s_.seriesMode ? modeSeries_ : modeMap_)->setChecked(true);
+    showMode(s_.seriesMode);
+    connect(modeSeries_, &QPushButton::toggled, this, showMode);
+
+    connect(startBtn_, &QPushButton::clicked, this, [this] {
+        s_.outputDir = folderEdit_->text().trimmed().toStdString();
+        if (s_.seriesMode) {
+            saveSettings();
+            ctl_.startTimeSeries(s_);
+            return;
+        }
+        if (s_.x1 < s_.x0 || s_.y1 < s_.y0) {
+            QMessageBox::warning(this, "Mapping", "Final must be larger than Initial.");
+            return;
+        }
+        saveSettings();
+        ctl_.startScan(s_);
+    });
+    connect(stopBtn_, &QPushButton::clicked, this, [this] { ctl_.stop(); });
+    updateEstimates();
+    return c;
+}
+
+QWidget* MainWindow::buildMappingPage() {
+    auto* page = new QWidget;
+    auto* g = new QGridLayout(page);
+    g->setContentsMargins(0, 0, 0, 0);
+    g->setHorizontalSpacing(6);
+    g->setVerticalSpacing(6);
     x0_ = spin(0, s_.travelUm, 3, s_.x0);
     x1_ = spin(0, s_.travelUm, 3, s_.x1);
     dx_ = spin(0.001, s_.travelUm, 3, s_.dx);
@@ -656,113 +809,88 @@ QWidget* MainWindow::buildMapping() {
     infoRow->addWidget(new QLabel("Settle"));
     infoRow->addWidget(settle_);
     g->addLayout(infoRow, 3, 0, 1, 4);
-
-    folderEdit_ = new QLineEdit(QString::fromStdString(s_.outputDir));
-    folderEdit_->setToolTip("Each map is saved in a new map_<date>_<time> folder inside this folder.");
-    browseBtn_ = button("Browse…");
-    openBtn_ = button("Open");
-    openBtn_->setToolTip("Open the folder of the last map");
-    auto* folderRow = new QHBoxLayout;
-    folderRow->addWidget(folderEdit_, 1);
-    folderRow->addWidget(browseBtn_);
-    folderRow->addWidget(openBtn_);
-    g->addWidget(named("SAVE TO", "axisName"), 4, 0, 1, 4);
-    g->addLayout(folderRow, 5, 0, 1, 4);
-
-    startBtn_ = button("Start mapping", "start");
-    startBtn_->setMinimumHeight(38);
-    stopBtn_ = button("STOP", "stop");
-    stopBtn_->setMinimumHeight(38);
-    progress_ = new QProgressBar;
-    progress_->setTextVisible(false);
-    g->addWidget(startBtn_, 6, 0, 1, 4);
-    g->addWidget(stopBtn_, 7, 0, 1, 4);
-    g->addWidget(progress_, 8, 0, 1, 4);
-    mapStatus_ = named("", "hint");
-    g->addWidget(mapStatus_, 9, 0, 1, 4);
     for (int col = 1; col <= 3; ++col) g->setColumnStretch(col, 1);
 
     auto gridChanged = [this] {
         s_.x0 = x0_->value(), s_.x1 = x1_->value(), s_.dx = dx_->value();
         s_.y0 = y0_->value(), s_.y1 = y1_->value(), s_.dy = dy_->value();
         s_.settleMs = settle_->value();
-        updateGridInfo();
+        updateEstimates();
     };
     for (auto* sb : {x0_, x1_, dx_, y0_, y1_, dy_}) connect(sb, &QDoubleSpinBox::valueChanged, this, gridChanged);
     connect(settle_, &QSpinBox::valueChanged, this, gridChanged);
-    connect(folderEdit_, &QLineEdit::editingFinished, this,
-            [this] { s_.outputDir = folderEdit_->text().trimmed().toStdString(); });
-    connect(browseBtn_, &QPushButton::clicked, this, [this] {
-        QString d = QFileDialog::getExistingDirectory(this, "Save maps in", folderEdit_->text());
-        if (d.isEmpty()) return;
-        folderEdit_->setText(QDir::toNativeSeparators(d));
-        s_.outputDir = d.toStdString();
-        saveSettings();
-    });
-    connect(openBtn_, &QPushButton::clicked, this, [this] {
-        std::string last = ctl_.snapshot().scanFolder;
-        QString dir = QString::fromStdString(last.empty() ? s_.outputDir : last);
-        QDir().mkpath(dir);
-        QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
-    });
-    connect(startBtn_, &QPushButton::clicked, this, [this] {
-        s_.outputDir = folderEdit_->text().trimmed().toStdString();
-        if (s_.x1 < s_.x0 || s_.y1 < s_.y0) {
-            QMessageBox::warning(this, "Mapping", "Final must be larger than Initial.");
-            return;
-        }
-        saveSettings();
-        ctl_.startScan(s_);
-    });
-    connect(stopBtn_, &QPushButton::clicked, this, [this] { ctl_.stop(); });
-    updateGridInfo();
-    return mapCard_;
+    return page;
 }
 
-// Two plots: the spectrum (large, nm or Raman shift) and below it the stored
-// background (pixels), as in the LabVIEW program.
+// Spectra at the current stage position; the stage does not move.
+QWidget* MainWindow::buildSeriesPage() {
+    auto* page = new QWidget;
+    auto* g = new QGridLayout(page);
+    g->setContentsMargins(0, 0, 0, 0);
+    g->setHorizontalSpacing(6);
+    g->setVerticalSpacing(6);
+    seriesCount_ = ispin(1, 1000000, s_.seriesCount);
+    seriesCount_->setToolTip("Number of spectra to take");
+    seriesInterval_ = spin(0, 86400, 3, s_.seriesIntervalS, " s");
+    seriesInterval_->setToolTip("Time from the start of one spectrum to the start of the next. "
+                                "0 takes them back to back, as fast as the CCD allows.");
+    g->addWidget(fieldLabel("Spectra"), 0, 0);
+    g->addWidget(seriesCount_, 0, 1);
+    g->addWidget(fieldLabel("Interval"), 1, 0);
+    g->addWidget(seriesInterval_, 1, 1);
+    g->addWidget(named("0 = back to back", "hint"), 1, 2);
+    seriesInfo_ = named("", "hint");
+    g->addWidget(seriesInfo_, 2, 0, 1, 3);
+    g->setColumnStretch(1, 1);
+    g->setColumnStretch(2, 1);
+
+    connect(seriesCount_, &QSpinBox::valueChanged, this, [this](int v) {
+        s_.seriesCount = v;
+        updateEstimates();
+    });
+    connect(seriesInterval_, &QDoubleSpinBox::valueChanged, this, [this](double v) {
+        s_.seriesIntervalS = v;
+        updateEstimates();
+    });
+    return page;
+}
+
+// The spectrum (nm or Raman shift), with the stored background on the same
+// axes when "Background" is ticked.
 QWidget* MainWindow::buildPlots() {
     specPlot_ = makePlot(specTitle_, "Spectrum");
     specPlot_->yAxis->setLabel("Counts");
-    specGraph_ = specPlot_->addGraph();
+    bgGraph_ = specPlot_->addGraph();
+    bgGraph_->setPen(QPen(QColor(120, 220, 120), 1.0));
+    specGraph_ = specPlot_->addGraph();  // added last so it is drawn on top
     specGraph_->setPen(QPen(QColor(255, 220, 60), 1.3));
     specPlot_->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
     specPlot_->setToolTip("Drag to pan, mouse wheel to zoom, double-click to rescale.");
     connect(specPlot_, &QCustomPlot::mouseDoubleClick, this, [this] { updateSpectrum(ctl_.snapshot(), true); });
 
-    QCPTextElement* bgTitle;
-    bgPlot_ = makePlot(bgTitle, "Background");
-    bgPlot_->xAxis->setLabel("Pixel");
-    bgPlot_->yAxis->setLabel("Counts");
-    bgGraph_ = bgPlot_->addGraph();
-    bgGraph_->setPen(QPen(QColor(120, 220, 120), 1.2));
-    bgPlot_->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom);
-    connect(bgPlot_, &QCustomPlot::mouseDoubleClick, bgPlot_, [this] {
-        bgPlot_->rescaleAxes();
-        bgPlot_->replot();
-    });
-
-    auto* specArea = new QWidget;
-    auto* sl = new QVBoxLayout(specArea);
-    sl->setContentsMargins(0, 0, 0, 0);
-    sl->setSpacing(6);
-    sl->addWidget(buildSpectrometer());
-    sl->addWidget(specPlot_, 1);
-
-    auto* split = new QSplitter(Qt::Vertical);
-    split->addWidget(specArea);
-    split->addWidget(bgPlot_);
-    split->setStretchFactor(0, 3);
-    split->setStretchFactor(1, 2);
-    split->setChildrenCollapsible(false);
-    return split;
+    auto* area = new QWidget;
+    auto* l = new QVBoxLayout(area);
+    l->setContentsMargins(0, 0, 0, 0);
+    l->setSpacing(6);
+    l->addWidget(buildSpectrometer());
+    l->addWidget(specPlot_, 1);
+    return area;
 }
 
-void MainWindow::updateGridInfo() {
+static QString duration(double s) {
+    if (s < 90) return QString("%1 s").arg(s, 0, 'f', s < 10 ? 1 : 0);
+    if (s < 2 * 3600) return QString("%1 min").arg(s / 60, 0, 'f', 1);
+    return QString("%1 h").arg(s / 3600, 0, 'f', 1);
+}
+
+void MainWindow::updateEstimates() {
     size_t nx = gridAxis(s_.x0, s_.x1, s_.dx).size(), ny = gridAxis(s_.y0, s_.y1, s_.dy).size();
     double minutes = double(nx * ny) * (s_.exposureS + s_.settleMs / 1000.0) / 60.0;
     gridInfo_->setText(QString("%1 × %2 = %3 points · ~%4 min")
                            .arg(nx).arg(ny).arg(nx * ny).arg(minutes, 0, 'f', 1));
+    // A spectrum starts every interval, or right after the previous one if that takes longer.
+    double total = (s_.seriesCount - 1) * std::max(s_.seriesIntervalS, double(s_.exposureS)) + s_.exposureS;
+    seriesInfo_->setText(QString("~%1 in total · the stage does not move").arg(duration(total)));
 }
 
 void MainWindow::refresh() {
@@ -785,6 +913,7 @@ void MainWindow::refresh() {
 void MainWindow::updatePanels(const Snapshot& snap) {
     bool idle = snap.activity == Activity::Idle && !closing_;
     bool live = snap.activity == Activity::Live, scanning = snap.activity == Activity::Scanning;
+    bool series = snap.activity == Activity::TimeSeries, measuring = scanning || series;
 
     activityLabel_->setText(activityText(snap.activity));
     auto status = [](QLabel* l, bool ok, const QString& text) {
@@ -794,18 +923,24 @@ void MainWindow::updatePanels(const Snapshot& snap) {
     };
     status(ccdStatus_, snap.cameraOpen,
            snap.cameraOpen ? "● " + QString::fromStdString(snap.camera.model) : "○ CCD not connected");
+    // Not connected: say what Connect will use, from the Setup dialog.
+    QString target = stageCombo_->currentText();
+    if (!isKinesis() && !portCombo_->currentText().isEmpty()) target += " on " + portCombo_->currentText();
     status(stageStatus_, snap.stageOpen,
-           snap.stageOpen ? "● " + QString::fromStdString(snap.stage.model) : "○ Stage not connected");
+           snap.stageOpen ? "● " + QString::fromStdString(snap.stage.model) : "○ " + target + " · not connected");
     // A connected device keeps its selection; Connect adds what is missing.
-    bool serialStage = idle && !snap.stageOpen;
-    stageCombo_->setEnabled(idle && !snap.stageOpen);
-    portCombo_->setEnabled(serialStage);
-    refreshPortsBtn_->setEnabled(serialStage);
+    bool editable = idle && !snap.stageOpen;
+    stageCombo_->setEnabled(editable);
+    portCombo_->setEnabled(editable);
+    refreshPortsBtn_->setEnabled(editable);
+    setupHint_->setText(snap.stageOpen ? "Disconnect the stage to change these."
+                                       : "Connect uses these settings.");
     connectBtn_->setEnabled(idle && (!snap.cameraOpen || !snap.stageOpen));
     disconnectBtn_->setEnabled(!closing_ && (snap.cameraOpen || snap.stageOpen) &&
                                (snap.activity == Activity::Idle || live));
-    checkBtn_->setEnabled(idle);
+    checkAction_->setEnabled(idle);
     disconnectBtn_->setToolTip(scanning ? "Stop the map first"
+                               : series ? "Stop the time series first"
                                         : "Release the CCD and the piezo stage");
 
     // CCD
@@ -833,35 +968,56 @@ void MainWindow::updatePanels(const Snapshot& snap) {
     if (snap.camera.hasEM) emGain_->setRange(snap.camera.emGainMin, std::min(snap.camera.emGainMax, s_.emGainLimit));
     if (snap.cameraOpen) {
         bgBtn_->setEnabled(idle);
-        bgClearBtn_->setEnabled(snap.hasBackground && !scanning);
+        bgClearBtn_->setEnabled(snap.hasBackground && !measuring);
+        subtract_->setEnabled(!series);
         liveBtn_->setEnabled(idle || live);
+        // Every spectrum of a time series is taken with the same settings.
+        exposure_->setEnabled(!series);
+        emGain_->setEnabled(!series);
     }
     liveBtn_->setChecked(live);
     liveBtn_->setText(live ? "Live  ■  stop" : "Live");
 
-    // Piezo stage: manual moves when idle or live, never during a scan.
+    // Piezo stage: manual moves when idle or live, never while measuring.
     bool canMove = snap.stageOpen && !closing_ && (snap.activity == Activity::Idle || live);
     for (QWidget* w : stageCard_->findChildren<QWidget*>()) w->setEnabled(canMove || w->objectName() == "readout");
-    auto fmt = [&](double v) { return snap.stageOpen ? QString::number(v, 'f', 3) : QString("–"); };
-    posX_->setText(fmt(snap.stageX));
-    posY_->setText(fmt(snap.stageY));
-    posZ_->setText(fmt(snap.stageZ));
+    auto fmt = [&](const char* axis, double v) {
+        return QString(axis) + "  " + (snap.stageOpen ? QString::number(v, 'f', 3) : QString("–"));
+    };
+    posX_->setText(fmt("X", snap.stageX));
+    posY_->setText(fmt("Y", snap.stageY));
+    posZ_->setText(fmt("Z", snap.stageZ));
+    bool openLoop = snap.stageOpen && !snap.stage.closedLoop;
+    posTitle_->setText(openLoop ? "SET POSITION µm · open loop, not measured" : "POSITION µm");
+    posTitle_->setToolTip(openLoop ? "The MDT693B has no position sensor: this is where the stage was sent. "
+                                     "Hysteresis and creep can leave it somewhat off."
+                                   : "Position measured by the stage's strain gauges.");
 
-    // Mapping
-    for (QWidget* w : {(QWidget*)x0_, (QWidget*)x1_, (QWidget*)dx_, (QWidget*)y0_, (QWidget*)y1_, (QWidget*)dy_,
-                       (QWidget*)settle_, (QWidget*)folderEdit_, (QWidget*)browseBtn_})
-        w->setEnabled(!scanning);
-    startBtn_->setVisible(!scanning);
-    startBtn_->setEnabled(idle && snap.cameraOpen && snap.stageOpen);
-    stopBtn_->setVisible(scanning);
-    progress_->setVisible(scanning);
-    progress_->setMaximum(int(std::max<size_t>(snap.grid.points(), 1)));
-    progress_->setValue(int(snap.scanDone));
-    mapStatus_->setVisible(scanning);
-    if (scanning)
-        mapStatus_->setText(QString("Point %1 / %2  ·  X %3, Y %4 µm")
+    // Measurement
+    modeMap_->setEnabled(!measuring);
+    modeSeries_->setEnabled(!measuring);
+    for (QWidget* w : {mapPage_, seriesPage_, (QWidget*)folderEdit_, (QWidget*)browseBtn_}) w->setEnabled(!measuring);
+    startBtn_->setVisible(!measuring);
+    startBtn_->setEnabled(idle && snap.cameraOpen && (s_.seriesMode || snap.stageOpen));
+    startBtn_->setToolTip(!snap.cameraOpen                     ? "Connect the CCD first"
+                          : !s_.seriesMode && !snap.stageOpen ? "Connect the piezo stage first"
+                                                              : "");
+    stopBtn_->setVisible(measuring);
+    progress_->setVisible(measuring);
+    runStatus_->setVisible(measuring);
+    if (scanning) {
+        progress_->setMaximum(int(std::max<size_t>(snap.grid.points(), 1)));
+        progress_->setValue(int(snap.scanDone));
+        runStatus_->setText(QString("Point %1 / %2  ·  X %3, Y %4 µm")
                                 .arg(snap.scanDone).arg(snap.grid.points())
                                 .arg(snap.stageX, 0, 'f', 3).arg(snap.stageY, 0, 'f', 3));
+    } else if (series) {
+        progress_->setMaximum(int(std::max<size_t>(snap.seriesTotal, 1)));
+        progress_->setValue(int(snap.seriesDone));
+        QString text = QString("Spectrum %1 / %2").arg(snap.seriesDone).arg(snap.seriesTotal);
+        if (snap.seriesNextInS >= 1) text += QString("  ·  next in %1").arg(duration(snap.seriesNextInS));
+        runStatus_->setText(text);
+    }
 }
 
 void MainWindow::updateSpectrum(const Snapshot& snap, bool force) {
@@ -877,11 +1033,16 @@ void MainWindow::updateSpectrum(const Snapshot& snap, bool force) {
     }
     if (force || snap.backgroundGeneration != lastBackgroundGen_) {
         lastBackgroundGen_ = snap.backgroundGeneration;
-        QVector<double> px(int(snap.background.size()));
-        for (int i = 0; i < px.size(); ++i) px[i] = i;
-        bgGraph_->setData(px, QVector<double>(snap.background.begin(), snap.background.end()), true);
-        bgPlot_->rescaleAxes();
-        bgPlot_->replot(QCustomPlot::rpQueuedReplot);
+        if (s_.showBackground && !snap.background.empty()) {
+            SpectralAxis ax = makeAxis(int(snap.background.size()), s_.centerNm, s_.spanNm, s_.laserNm);
+            const auto& axis = s_.axisRaman ? ax.ramanCm1 : ax.wavelengthNm;
+            bgGraph_->setData(QVector<double>(axis.begin(), axis.end()),
+                              QVector<double>(snap.background.begin(), snap.background.end()), true);
+        } else {
+            bgGraph_->data()->clear();
+        }
+        specPlot_->rescaleAxes();
+        specPlot_->replot(QCustomPlot::rpQueuedReplot);
     }
 }
 

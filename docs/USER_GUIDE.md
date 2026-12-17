@@ -1,20 +1,23 @@
 # User guide
 
-The window has three parts:
+The window has four parts:
 
-- **Top bar**: piezo stage type and port, *Connect* / *Disconnect*,
-  connection status, *Hardware check*, *Save report*.
-- **Left**: the **CCD**, **Piezo Stage** and **Mapping** panels.
-- **Right**: the **spectrum** (large) with the CCD wavelength range above it,
-  and the stored **background** below it.
+- **Top bar**: connection status, *Connect* / *Disconnect*, and on the right
+  *Setup…* (piezo stage type and port) and *Support* (*Hardware check*,
+  *Save support report…*).
+- **Data folder**: where every measurement is saved.
+- **Left**: the **CCD**, **Piezo Stage** and **Measure** panels. *Measure*
+  switches between **Mapping** and **Time series**.
+- **Right**: the **spectrum** with the CCD wavelength range above it.
 
 Messages appear in the bar at the bottom of the window. Errors also open a small window.
 
 ## 1. Connect
 
-Choose the **piezo stage** type and its **Port** (MDT693B) or **Serial**
-numbers (closed-loop KPC101 / BPC303; *auto* finds them), then press
-**Connect**. The two status labels in the top bar turn green when the CCD and
+Once per PC, open **Setup…** and choose the **piezo stage** type and its
+**Port** (MDT693B) or **Serial** numbers (closed-loop KPC101 / BPC303; *auto*
+finds them). The stage label in the top bar shows what Connect will use.
+Press **Connect**. The two status labels in the top bar turn green when the CCD and
 the stage are connected.
 
 A closed-loop stage is zeroed while it connects (about 5 s, the piezos go to
@@ -42,17 +45,17 @@ Above the spectrum, enter the wavelength range that falls on the CCD:
 **Lower**, **Center**, **Upper** (nm), and the **Laser** wavelength.
 Changing *Center* shifts both edges; changing an edge moves the center.
 
-**Show** switches the spectrum axis between *Wavelength (nm)* and
-*Raman shift (cm⁻¹)*.
+**nm / Raman cm⁻¹** switches the spectrum axis between wavelength and Raman
+shift. **Background** also draws the stored background (green) on the plot.
 
 ## 5. Background
 
 1. Block the laser.
-2. Press **Take** in the CCD panel. The background appears in the lower plot.
+2. Press **Take** in the CCD panel. Tick **Background** above the plot to see it.
 3. Unblock the laser.
 
 With **Subtract from spectra** ticked, the background is subtracted from every
-spectrum (live and mapping). **Clear** removes it.
+spectrum (live, mapping and time series). **Clear** removes it.
 
 ## 6. Live view and finding a spot
 
@@ -64,20 +67,50 @@ running you can move the stage:
 - **Z + / −**: focus by *Z step*.
 
 The **X / Y / Z** read-outs at the top of the panel show the stage position.
+With the MDT693B (open loop) they are titled **Set position**: the controller
+has no position sensor, so this is where the stage was sent, not a measurement.
 
-## 7. Mapping
+## 7. Data folder
+
+The **Data folder** row under the top bar is where everything is saved
+(*Browse…* to choose). Every map gets its own new folder `map_<date>_<time>`
+and every time series `series_<date>_<time>` inside it. **Open** opens the
+folder of the last measurement.
+
+## 8. Mapping
+
+Choose **Mapping** in the *Measure* panel.
 
 1. Enter **Initial**, **Final** and **Step** for X and Y (µm). The line below
    shows the number of points and the estimated time.
 2. **Settle**: waiting time after each stage move before the exposure.
-3. **Save to**: the data folder (*Browse…* to choose). Every map gets its own
-   new folder `map_<date>_<time>` inside it.
-4. Press **Start mapping**. The progress bar and the line below it show the
+3. Press **Start mapping**. The progress bar and the line below it show the
    current point. **STOP** ends the map at any time; points already measured are kept.
 
 Z stays where you focused it.
 
-## 8. Data files
+## 9. Time series
+
+Spectra taken again and again at one point, e.g. to follow a sample over time.
+The stage does not move: focus and choose the point first (Live, Go to).
+
+1. Choose **Time series** in the *Measure* panel.
+2. **Spectra**: how many to take. **Interval**: seconds from the start of one
+   spectrum to the start of the next; **0** takes them back to back as fast as
+   the CCD allows. The line below shows the total time.
+3. Press **Start time series**. The line under the progress bar shows the
+   spectrum count and, for long intervals, the time to the next one.
+   **STOP** ends the series; spectra already taken are kept.
+
+Exposure, EM gain and background subtraction cannot be changed while a series
+runs, so all its spectra are comparable. If one spectrum takes longer than the
+interval, the spectra run back to back and a warning is shown.
+
+With an open-loop stage (MDT693B) the spot can slowly drift during a long
+series (piezo creep, temperature). Wait a little after moving to the point
+before starting.
+
+## 10. Data files
 
 Each map folder contains:
 
@@ -85,9 +118,16 @@ Each map folder contains:
   with four tab-separated columns: `pixel  wavelength(nm)  Raman shift(cm⁻¹)  counts`;
 - `scan_info.txt`: exposure, CCD temperature, wavelength range, laser, grid and Z.
 
-**Open** (Mapping panel) opens the folder of the last map.
+Each time series folder contains:
 
-## 9. Disconnect and closing
+- `t0001.txt`, `t0002.txt`, … one spectrum each, in the same four-column format;
+- `times.csv`: one row per spectrum: `index, file, time` (clock time with
+  milliseconds), `elapsed_s` (seconds from the first spectrum) and
+  `ccd_temp_c`;
+- `series_info.txt`: exposure, EM gain, CCD temperature, wavelength range,
+  laser, number of spectra, interval and stage position.
+
+## 11. Disconnect and closing
 
 **Disconnect** turns the cooler off, waits until the CCD is warmer than
 −20 °C, then releases the CCD and the stage. Closing the window does the same
