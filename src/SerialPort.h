@@ -17,6 +17,8 @@ public:
     void close();
     bool isOpen() const;
     void write(const std::string& data);
+    // Drops unread input, e.g. a late reply to an earlier command.
+    void discardInput();
     // Reads until `terminator` is seen or `timeoutMs` passes; returns what was read.
     std::string readUntil(char terminator, int timeoutMs);
 

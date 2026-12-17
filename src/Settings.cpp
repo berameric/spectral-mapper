@@ -62,6 +62,8 @@ const std::map<std::string, Field>& fields() {
         {"stage.travel_um", field(&Settings::travelUm)},
         {"stage.volts_at_full_travel", field(&Settings::voltsAtFullTravel)},
         {"stage.settle_ms", field(&Settings::settleMs)},
+        {"stage.approach_um", field(&Settings::approachUm)},
+        {"stage.long_move_settle_ms", field(&Settings::longMoveSettleMs)},
         {"scan.x0", field(&Settings::x0)},
         {"scan.x1", field(&Settings::x1)},
         {"scan.dx", field(&Settings::dx)},

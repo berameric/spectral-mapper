@@ -6,6 +6,7 @@
 #include <sstream>
 #include <string>
 
+#include "Controller.h"
 #include "Settings.h"
 #include "SpectrumFile.h"
 
@@ -67,6 +68,14 @@ int main() {
         CHECK(c.supportContact == Settings::kDefaultSupportContact);
         std::remove("core_tests_empty.ini");
     }
+
+    // A grid that ends at the end of the travel never steps past it by rounding.
+    for (int a = 0; a < 200; ++a)
+        for (int st = 1; st <= 50; ++st) {
+            std::vector<double> g = gridAxis(a / 10.0, 20.0, st / 10.0);
+            CHECK(g.front() == a / 10.0 && g.back() <= 20.0);
+        }
+    CHECK(gridAxis(0.3, 20, 0.1).size() == 198 && gridAxis(0.3, 20, 0.1).back() == 20.0);
 
     std::printf(failures ? "%d test(s) failed\n" : "all tests passed\n", failures);
     return failures ? 1 : 0;

@@ -35,6 +35,13 @@ struct Settings {
     double travelUm = 20.0;          // NanoMax 300 piezo travel
     double voltsAtFullTravel = 75.0; // open-loop only: drive voltage for travelUm
     int settleMs = 200;
+    // Open loop only. Piezo hysteresis makes the position depend on the
+    // direction of travel, so every target is approached from below: a move
+    // down first goes approachUm further down. 0 = off.
+    double approachUm = 2.0;
+    // Extra wait after a move longer than a quarter of the travel (e.g. the
+    // jump back to the start of a row), while piezo creep dies down.
+    int longMoveSettleMs = 1000;
 
     // Scan grid (um)
     double x0 = 0, x1 = 10, dx = 1;

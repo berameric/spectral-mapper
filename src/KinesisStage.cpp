@@ -134,6 +134,8 @@ public:
         moveAxes({{2, z}}, stop);
     }
 
+    void setSettleMs(int ms) override { settleMs_ = ms; }
+
     void readPosition(double& x, double& y, double& z) override {
         x = position(axes_[0]);
         y = position(axes_[1]);

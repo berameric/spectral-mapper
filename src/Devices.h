@@ -63,8 +63,11 @@ public:
     virtual void moveTo(double xUm, double yUm, const std::atomic<bool>& stop) = 0;
     // Focus axis. Mapping leaves Z where the operator set it.
     virtual void moveZ(double zUm, const std::atomic<bool>& stop) = 0;
-    // Current position in um. Open-loop stages report it from the drive voltage.
+    // Current position in um. Open-loop stages report the commanded position
+    // while the measured drive voltage agrees with it.
     virtual void readPosition(double& xUm, double& yUm, double& zUm) = 0;
+    // Wait after each move; the scan sets it from the window before mapping.
+    virtual void setSettleMs(int ms) { (void)ms; }
     // Identity, limits and the last raw commands/replies, for remote diagnosis.
     virtual DeviceFacts describe() { return {}; }
 };

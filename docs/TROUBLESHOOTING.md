@@ -30,6 +30,9 @@ Each line shows **OK**, **WARN** or **FAIL** with the reason.
 | `Found 1 KPC101 K-Cube(s); need one per axis` | A K-Cube is not connected or not powered. |
 | `No strain gauge reading on …` | The stage's feedback cable is not connected to that controller channel. |
 | `… did not reach … um` | Closed-loop move failed: check the feedback cable; run Hardware check. |
+| `MDT693B front-panel voltage limit … is below …` | The limit switch is set lower than `stage.volts_at_full_travel`; only part of the travel is usable. Set the switch higher (75 V for a NanoMax 300). |
+| `MDT693B X output reads … V but … V was set` | The front-panel knob was turned or the controller did not take a command. The read-out now follows the real output; check that the controller is in remote mode. |
+| MDT693B (open loop): positions not repeatable | Open loop has no position sensor; hysteresis and creep move the stage by up to ~10 % of a move. The program approaches every point from below (`stage.approach_um`, default 2) and waits longer after long moves (`stage.long_move_settle_ms`, default 1000) in `mapping.ini`. Raise *Settle* if the first points of each row look shifted. A NanoMax with strain gauges on a KPC101 / BPC303 removes the problem. |
 | X and Y (or Z) swapped | KPC101: type the serial numbers in the order X,Y,Z in the *Serials* field. |
 | `Lost connection to the CCD / piezo controller` | A cable came out or a device was switched off. Fix it and press Connect. |
 | `Map stopped at point k of N …` | The map was interrupted. The k measured points are already saved in the folder shown. |

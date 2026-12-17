@@ -66,6 +66,8 @@ void SerialPort::write(const std::string& data) {
         throw DeviceError("Serial write failed");
 }
 
+void SerialPort::discardInput() { PurgeComm(handle_, PURGE_RXCLEAR); }
+
 static size_t readSome(void* h, char* buf, size_t len) {
     DWORD n = 0;
     if (!ReadFile(h, buf, DWORD(len), &n, nullptr)) throw DeviceError("Serial read failed");
@@ -125,6 +127,8 @@ bool SerialPort::isOpen() const { return fd_ >= 0; }
 void SerialPort::write(const std::string& data) {
     if (::write(fd_, data.data(), data.size()) != ssize_t(data.size())) throw DeviceError("Serial write failed");
 }
+
+void SerialPort::discardInput() { tcflush(fd_, TCIFLUSH); }
 
 static size_t readSome(int fd, char* buf, size_t len) {
     ssize_t n = ::read(fd, buf, len);

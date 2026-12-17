@@ -25,7 +25,9 @@ std::vector<double> gridAxis(double start, double end, double step) {
     std::vector<double> v;
     if (step <= 0) return {start};
     int n = int(std::floor((end - start) / step + 1e-9)) + 1;
-    for (int i = 0; i < std::max(n, 1); ++i) v.push_back(start + i * step);
+    // start + i * step can land a hair past `end` (0.3 + 197 * 0.1 = 20.000000000000004),
+    // which would put the last point outside the stage travel.
+    for (int i = 0; i < std::max(n, 1); ++i) v.push_back(end >= start ? std::min(start + i * step, end) : start);
     return v;
 }
 
@@ -475,6 +477,7 @@ void Controller::scanJob(Settings s, ScanGrid grid, std::string folder) {
     };
     if (outOfRange(grid.xs) || outOfRange(grid.ys))
         throw DeviceError("Scan range must be inside 0.." + std::to_string(snap_.stage.travelUm) + " um");
+    stage_->setSettleMs(s.settleMs);  // the window may have changed it since Connect
 
     for (int n = 2; fs::exists(folder); ++n)  // never mix two scans in one folder
         folder = folder.substr(0, folder.find("_#")) + "_#" + std::to_string(n);

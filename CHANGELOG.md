@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+- MDT693B (open loop): more repeatable positions. Every target is approached
+  from below (`stage.approach_um`) to cancel piezo hysteresis, and long moves
+  such as the jump back to the start of a row wait `stage.long_move_settle_ms`
+  longer for creep.
+- MDT693B: the position read-out shows the commanded position instead of the
+  noisy measured voltage, so jog steps no longer accumulate read-back errors.
+  If the output really changed (front-panel knob), the read-out follows it and
+  a warning is logged.
+- MDT693B: a front-panel voltage limit below the full-travel voltage now
+  shortens the usable travel with a warning instead of silently clipping moves.
+- MDT693B: stale serial input is dropped before each command, so a late reply
+  can no longer be taken as the answer to the next query.
+- Scans ending at the edge of the travel (e.g. 0.3 to 20 µm, step 0.1) no
+  longer fail with a rounding error.
+- The *Settle* time set in the window now applies to the next scan without
+  reconnecting the stage.
+
 ## 0.2.4
 
 - Disconnect and close immediately without showing a CCD warmup dialog or

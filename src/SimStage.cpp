@@ -21,6 +21,7 @@ public:
         std::this_thread::sleep_for(std::chrono::milliseconds(settleMs_));
         z_ = z;
     }
+    void setSettleMs(int ms) override { settleMs_ = ms; }
     DeviceFacts describe() override { return {{"model", "Simulated stage"}}; }
     void readPosition(double& x, double& y, double& z) override {
         x = x_;
