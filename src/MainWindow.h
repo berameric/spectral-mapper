@@ -24,8 +24,8 @@ class QCPTextElement;
 
 // The single window. Top: connection status and Connect, then the data
 // folder. Left: CCD, piezo stage and the measurement card (Mapping or Time
-// series). Right: the spectrum. The stage type and port live in the Setup
-// dialog, the hardware check and support report in the Support menu. All
+// series). Right: the spectrum. Connect opens a small window with the stage
+// type and port; the hardware check and support report are in the Support menu. All
 // hardware work happens in Controller's thread; a timer copies its snapshot
 // into the widgets.
 class MainWindow : public QMainWindow {
@@ -38,7 +38,7 @@ protected:
 
 private:
     QWidget* buildTopBar();
-    void buildSetupDialog();
+    void buildConnectDialog();
     QWidget* buildDataFolder();
     QWidget* buildCcd();
     QWidget* buildSpectrometer();
@@ -66,14 +66,14 @@ private:
     QString settingsPath_;
 
     // Top bar
-    QPushButton *connectBtn_, *disconnectBtn_, *setupBtn_, *supportBtn_;
+    QPushButton *connectBtn_, *disconnectBtn_, *supportBtn_;
     QAction* checkAction_;
     QLabel *ccdStatus_, *stageStatus_;
-    // Setup dialog: stage type and port / serial numbers
-    QDialog* setupDlg_;
+    // Connect window: stage type and port / serial numbers
+    QDialog* connectDlg_;
     QComboBox *stageCombo_, *portCombo_;
     QPushButton* refreshPortsBtn_;
-    QLabel *portLabel_, *setupHint_;
+    QLabel *portLabel_, *connectHint_;
     // Data folder
     QLineEdit* folderEdit_;
     QPushButton *browseBtn_, *openBtn_;

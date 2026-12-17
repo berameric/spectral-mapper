@@ -263,22 +263,19 @@ MainWindow::MainWindow(Controller& c, Settings& s, QString settingsPath)
     resize(1400, 900);
 }
 
-// What is connected, Connect / Disconnect, and the rarely used Setup and
-// Support on the right.
+// What is connected, Connect / Disconnect, and the Support menu on the right.
 QWidget* MainWindow::buildTopBar() {
     auto* bar = new QFrame;
     bar->setObjectName("topBar");
     auto* f = new QHBoxLayout(bar);
     f->setContentsMargins(12, 8, 12, 8);
-    buildSetupDialog();
-    connectBtn_ = button("Connect", "primary");
+    buildConnectDialog();
+    connectBtn_ = button("Connect…", "primary");
     connectBtn_->setFixedWidth(100);
-    connectBtn_->setToolTip("Connect the devices that are not connected yet");
+    connectBtn_->setToolTip("Choose the piezo stage and its port, then connect");
     disconnectBtn_ = button("Disconnect");
     disconnectBtn_->setFixedWidth(100);
     disconnectBtn_->setToolTip("Release the CCD and the piezo stage");
-    setupBtn_ = button("Setup…");
-    setupBtn_->setToolTip("Piezo stage type and port");
     supportBtn_ = button("Support");
     auto* menu = new QMenu(supportBtn_);
     checkAction_ = menu->addAction("Hardware check");
@@ -297,18 +294,12 @@ QWidget* MainWindow::buildTopBar() {
     f->addWidget(connectBtn_);
     f->addWidget(disconnectBtn_);
     f->addStretch();
-    f->addWidget(setupBtn_);
     f->addWidget(supportBtn_);
 
     connect(connectBtn_, &QPushButton::clicked, this, [this] {
-        s_.cameraBackend = "andor";
-        storeStageTarget();
-        saveSettings();
-        ctl_.connect(s_);
-    });
-    connect(setupBtn_, &QPushButton::clicked, this, [this] {
-        setupDlg_->show();
-        setupDlg_->raise();
+        if (!ctl_.snapshot().stageOpen) refreshStageTargets(false);  // finds a cable plugged in since
+        connectDlg_->show();
+        connectDlg_->raise();
     });
     connect(checkAction_, &QAction::triggered, this, [this] {
         s_.cameraBackend = "andor";
@@ -325,12 +316,13 @@ QWidget* MainWindow::buildTopBar() {
     return bar;
 }
 
-// Piezo stage type and its port (MDT693B) or serial numbers (Kinesis). Set
-// once per PC, so it is kept out of the main window.
-void MainWindow::buildSetupDialog() {
-    setupDlg_ = new QDialog(this);
-    setupDlg_->setWindowTitle("Setup");
-    setupDlg_->setMinimumWidth(460);
+// Opened by Connect: the piezo stage type and its port (MDT693B) or serial
+// numbers (Kinesis), with Connect at the bottom. The choice is remembered,
+// so next time Connect in this window is all it takes.
+void MainWindow::buildConnectDialog() {
+    connectDlg_ = new QDialog(this);
+    connectDlg_->setWindowTitle("Connect");
+    connectDlg_->setMinimumWidth(460);
     stageCombo_ = new QComboBox;
     stageCombo_->addItem("MDT693B (open loop)", "mdt693b");
     stageCombo_->addItem("KPC101 x3 (closed loop)", "kpc101");
@@ -350,29 +342,41 @@ void MainWindow::buildSetupDialog() {
     });
     connect(stageCombo_, &QComboBox::currentIndexChanged, this, [this] { refreshStageTargets(true); });
     refreshStageTargets(true);
-    setupHint_ = named("", "hint");
-    setupHint_->setWordWrap(true);
+    connectHint_ = named("", "hint");
+    connectHint_->setWordWrap(true);
 
     auto* form = new QGridLayout;
     form->setHorizontalSpacing(8);
     form->setVerticalSpacing(8);
-    form->addWidget(named("PIEZO STAGE", "axisName"), 0, 0);
-    form->addWidget(stageCombo_, 0, 1, 1, 2);
-    form->addWidget(portLabel_, 1, 0);
-    form->addWidget(portCombo_, 1, 1);
-    form->addWidget(refreshPortsBtn_, 1, 2);
+    form->addWidget(named("CCD", "axisName"), 0, 0);
+    form->addWidget(new QLabel("Andor (USB)"), 0, 1, 1, 2);
+    form->addWidget(named("PIEZO STAGE", "axisName"), 1, 0);
+    form->addWidget(stageCombo_, 1, 1, 1, 2);
+    form->addWidget(portLabel_, 2, 0);
+    form->addWidget(portCombo_, 2, 1);
+    form->addWidget(refreshPortsBtn_, 2, 2);
     form->setColumnStretch(1, 1);
-    auto* close = button("Close", "primary");
+    auto* cancel = button("Cancel");
+    auto* go = button("Connect", "primary");
+    go->setDefault(true);
     auto* buttons = new QHBoxLayout;
     buttons->addStretch();
-    buttons->addWidget(close);
-    auto* v = new QVBoxLayout(setupDlg_);
+    buttons->addWidget(cancel);
+    buttons->addWidget(go);
+    auto* v = new QVBoxLayout(connectDlg_);
     v->addLayout(form);
-    v->addWidget(setupHint_);
+    v->addWidget(connectHint_);
     v->addSpacing(8);
     v->addLayout(buttons);
-    connect(close, &QPushButton::clicked, setupDlg_, &QDialog::accept);
-    connect(setupDlg_, &QDialog::finished, this, [this] {
+    connect(cancel, &QPushButton::clicked, connectDlg_, &QDialog::reject);
+    connect(go, &QPushButton::clicked, this, [this] {
+        s_.cameraBackend = "andor";
+        storeStageTarget();
+        saveSettings();
+        ctl_.connect(s_);
+        connectDlg_->accept();
+    });
+    connect(connectDlg_, &QDialog::finished, this, [this] {
         storeStageTarget();
         saveSettings();
     });
@@ -923,7 +927,7 @@ void MainWindow::updatePanels(const Snapshot& snap) {
     };
     status(ccdStatus_, snap.cameraOpen,
            snap.cameraOpen ? "● " + QString::fromStdString(snap.camera.model) : "○ CCD not connected");
-    // Not connected: say what Connect will use, from the Setup dialog.
+    // Not connected: say what Connect will use (chosen in the Connect window).
     QString target = stageCombo_->currentText();
     if (!isKinesis() && !portCombo_->currentText().isEmpty()) target += " on " + portCombo_->currentText();
     status(stageStatus_, snap.stageOpen,
@@ -933,8 +937,9 @@ void MainWindow::updatePanels(const Snapshot& snap) {
     stageCombo_->setEnabled(editable);
     portCombo_->setEnabled(editable);
     refreshPortsBtn_->setEnabled(editable);
-    setupHint_->setText(snap.stageOpen ? "Disconnect the stage to change these."
-                                       : "Connect uses these settings.");
+    connectHint_->setText(snap.stageOpen ? "The stage is already connected; disconnect it to change these."
+                                         : "Only devices that are not connected yet are connected. "
+                                           "The choice is remembered for next time.");
     connectBtn_->setEnabled(idle && (!snap.cameraOpen || !snap.stageOpen));
     disconnectBtn_->setEnabled(!closing_ && (snap.cameraOpen || snap.stageOpen) &&
                                (snap.activity == Activity::Idle || live));

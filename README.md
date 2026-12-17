@@ -3,7 +3,8 @@
 Raman / photoluminescence **spectral mapping** for an Andor Newton CCD and a
 Thorlabs NanoMax piezo stage. The program moves the stage over an X/Y grid,
 records one spectrum per point and saves every spectrum as a text file.
-The laser is controlled separately.
+It can also take a **time series**: spectra again and again at one point,
+back to back or at a set interval. The laser is controlled separately.
 
 It replaces the LabVIEW program `Piezo_ccd_wavelength_yeni stage.vi` and writes
 the same file format, so existing analysis tools keep working.
@@ -18,7 +19,7 @@ Get the latest Windows version from **[Releases](../../releases/latest)**
 | | |
 |---|---|
 | [Installation](docs/INSTALL.md) | What the PC needs, first start |
-| [User guide](docs/USER_GUIDE.md) | Cooling, background, live view, stage, mapping, data files |
+| [User guide](docs/USER_GUIDE.md) | Cooling, background, live view, stage, mapping, time series, data files |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Error messages, Hardware check, sending a support report |
 | [Developer guide](docs/DEVELOPER.md) | Building, tests, code layout, making a release |
 

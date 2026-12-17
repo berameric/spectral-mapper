@@ -2,9 +2,8 @@
 
 The window has four parts:
 
-- **Top bar**: connection status, *Connect* / *Disconnect*, and on the right
-  *Setup…* (piezo stage type and port) and *Support* (*Hardware check*,
-  *Save support report…*).
+- **Top bar**: connection status, *Connect…* / *Disconnect*, and on the right
+  *Support* (*Hardware check*, *Save support report…*).
 - **Data folder**: where every measurement is saved.
 - **Left**: the **CCD**, **Piezo Stage** and **Measure** panels. *Measure*
   switches between **Mapping** and **Time series**.
@@ -14,10 +13,10 @@ Messages appear in the bar at the bottom of the window. Errors also open a small
 
 ## 1. Connect
 
-Once per PC, open **Setup…** and choose the **piezo stage** type and its
-**Port** (MDT693B) or **Serial** numbers (closed-loop KPC101 / BPC303; *auto*
-finds them). The stage label in the top bar shows what Connect will use.
-Press **Connect**. The two status labels in the top bar turn green when the CCD and
+Press **Connect…**. A small window opens: choose the **piezo stage** type and
+its **Port** (MDT693B) or **Serial** numbers (closed-loop KPC101 / BPC303;
+*auto* finds them), then press **Connect** in that window. The choice is
+remembered, so next time only *Connect* needs to be pressed. The two status labels in the top bar turn green when the CCD and
 the stage are connected.
 
 A closed-loop stage is zeroed while it connects (about 5 s, the piezos go to

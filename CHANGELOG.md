@@ -1,13 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.2.5
 
 - **Time series**: spectra at one point, a set number of them, back to back or
   one every *Interval* seconds. Saved as `t0001.txt` … in the usual format,
   with `times.csv` (clock time, elapsed seconds, CCD temperature per spectrum)
   and `series_info.txt`. Stop keeps what was measured. Needs only the CCD.
-- Simpler window: the stage type and port moved to *Setup…*, the hardware
-  check and support report to the *Support* menu. The data folder has its own
+- Simpler window: *Connect…* opens a small window with the stage type and
+  port, the hardware check and support report moved to the *Support* menu. The data folder has its own
   row under the top bar and is shared by mapping and time series. The
   background is drawn on the spectrum plot when *Background* is ticked,
   instead of in a second plot.

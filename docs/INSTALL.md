@@ -49,14 +49,14 @@ It installs the controller drivers and the files Spectral Mapper uses.
 ## 4. First start
 
 1. **Close Andor SOLIS** if it is open (only one program can use the CCD).
-2. Press **Setup…** (top right) and choose the **piezo stage** type:
+2. Press **Connect…** and choose the **piezo stage** type:
    - *MDT693B (open loop)*: choose the **Port** (the COM port from step 2;
      press *Refresh* if the list is empty).
    - *KPC101 x3 (closed loop)*: leave **Serials X,Y,Z** on *auto*, or choose /
      type the three serial numbers in the order X,Y,Z.
    - *BPC303 (closed loop)*: leave **Serial** on *auto* or choose it.
 
-   Close the Setup window and press **Connect**. A closed-loop stage is zeroed when it connects (about
+   Press **Connect** in that window. A closed-loop stage is zeroed when it connects (about
    5 s; the piezos briefly go to 0 V).
 3. Choose **Support → Hardware check**. Every line should show **OK**.
    If not, see [Troubleshooting](TROUBLESHOOTING.md).
